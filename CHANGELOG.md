@@ -15,6 +15,14 @@ The owner asked for a GPU monitor like gputop (github.com/rib/gputop). This is s
     - each client (task handle, name, jobs, busy ns, memory).
   - **Calling:** RISC3D zeroes the caller's buffer, then calls the best driver. Error &823D05 if that driver doesn't offer it.
   - Info r0 = 12. !RISC3D's !Boot and !Run RMEnsure 0.12.
+- **!GPUTop 0.02:** a dark dashboard, at the owner's request ("make it look nicer"):
+  - rounded cards, with five figure tiles in large Homerton Bold: GPU busy, memory, clock, temperature, frames a second;
+  - filled graphs, with render filled and the other engines as lines over it;
+  - a share bar for each program;
+  - the outline fonts throughout (the desktop font if Homerton isn't there);
+  - the window's height follows the programs listed (Wimp_SetExtent).
+
+  Checked on the owner's Pi in demo mode (`docs/images/gputop-demo.png`).
 - **!GPUTop 0.01** (`apps/GPUTop`): a Wimp window that samples RISC3D_Statistics twice a second and shows:
   - a 75-second graph of each engine's busy %, and one of GPU memory against its limit;
   - the clocks and temperature;

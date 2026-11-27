@@ -15,6 +15,9 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.02 (27 Nov 2026): a dark dashboard: rounded cards, the main figures
+   as large numbers, filled graphs, a share bar for each program, and
+   the outline fonts.
    0.01 (27 Nov 2026): the first.
 
    Copyright (c) 2026 Andrew Youll. MIT licence (see LICENSE). */
@@ -26,7 +29,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.01 (27 Nov 2026)"
+#define VERSION "0.02 (27 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -200,10 +203,20 @@ sample (void)
 
 /* --- drawing ---------------------------------------------------------- */
 
-#define WIN_W 1200
-#define WIN_H 1180
-#define GX0 160			/* graphs' left and right, work area */
-#define GX1 1170
+/* 0.02: a dark dashboard. Cards with rounded corners, the figures that
+   matter as large numbers in tiles, filled graphs, and a bar for each
+   program's share, in the outline fonts (Homerton). */
+
+#define WIN_W 1240
+static int WIN_H = 1220;
+
+static int
+content_height (void)
+{
+  int rows = nshown < 2 ? 2 : nshown;
+  return 24 + 96 + 20 + 120 + 20 + 380 + 20 + 250 + 20 + 120 + rows * 50 + 24 + 24;
+}
+#define PAD 24
 
 static unsigned
 rgb (unsigned r, unsigned g, unsigned b)
@@ -212,11 +225,32 @@ rgb (unsigned r, unsigned g, unsigned b)
 }
 
 static unsigned
+mix (unsigned a, unsigned b, int pct)	/* pct of a, the rest b */
+{
+  unsigned r = 0;
+  for (int sh = 8; sh <= 24; sh += 8)
+    {
+      unsigned ca = (a >> sh) & 255, cb = (b >> sh) & 255;
+      r |= ((ca * pct + cb * (100 - pct)) / 100) << sh;
+    }
+  return r;
+}
+
+#define C_BG      rgb (24, 27, 32)
+#define C_CARD    rgb (36, 41, 49)
+#define C_EDGE    rgb (52, 58, 68)
+#define C_GRID    rgb (50, 56, 66)
+#define C_TEXT    rgb (230, 233, 238)
+#define C_DIM     rgb (150, 159, 172)
+#define C_MEM     rgb (242, 102, 92)
+#define C_WARN    rgb (255, 120, 110)
+
+static unsigned
 engine_rgb (int k)
 {
   static const unsigned char c[R3D_STATS_ENGINES][3] = {
-    { 40, 110, 230 }, { 40, 170, 60 }, { 235, 140, 30 }, { 160, 60, 190 },
-    { 128, 128, 128 }, { 0, 170, 170 }, { 190, 170, 0 }, { 60, 60, 60 }
+    { 76, 141, 246 }, { 61, 214, 140 }, { 245, 165, 36 }, { 182, 124, 242 },
+    { 138, 147, 160 }, { 0, 190, 200 }, { 220, 200, 60 }, { 200, 90, 160 }
   };
   return rgb (c[k][0], c[k][1], c[k][2]);
 }
@@ -230,91 +264,142 @@ gcol (unsigned colour)
 }
 
 static void
-move (int x, int y)
+plot (int code, int x, int y)
 {
-  _swix (OS_Plot, _INR (0, 2), 4, ox + x, oy + y);
-}
-
-static void
-draw (int x, int y)
-{
-  _swix (OS_Plot, _INR (0, 2), 5, ox + x, oy + y);
+  _swix (OS_Plot, _INR (0, 2), code, ox + x, oy + y);
 }
 
 static void
 rect (int x0, int y0, int x1, int y1, unsigned colour)
 {
-  gcol (colour);
-  move (x0, y0);
-  _swix (OS_Plot, _INR (0, 2), 96 + 5, ox + x1, oy + y1);
-}
-
-static void
-text (int x, int y, unsigned colour, const char *s)
-{
-  _swix (Wimp_TextOp, _INR (0, 2), 0, colour, rgb (255, 255, 255));
-  _swix (Wimp_TextOp, _INR (0, 5), 2u | 1u << 30, s, -1, -1, ox + x, oy + y);	/* (bit 30: no background; bit 31 would right-justify) */
-}
-
-static void
-text_bg (int x, int y, unsigned colour, unsigned bg, const char *s)
-{
-  _swix (Wimp_TextOp, _INR (0, 2), 0, colour, bg);
-  _swix (Wimp_TextOp, _INR (0, 5), 2, s, -1, -1, ox + x, oy + y);
-}
-
-static void
-text_right (int x, int y, unsigned colour, const char *s)
-{
-  int w = 0;
-  _swix (Wimp_TextOp, _INR (0, 2) | _OUT (0), 1, s, 0, &w);
-  text (x - w, y, colour, s);
-}
-
-static const unsigned black = 0, grey = 0x70707000u, light = 0xE8E8E800u, white = 0xFFFFFF00u;
-
-/* a graph of h[0..nhist) scaled so top is ymax, between y0 (bottom) and
-   y1 (top), work area */
-static void
-plot_line (const float *h, float ymax, int y0, int y1, unsigned colour)
-{
-  if (nhist < 1 || ymax <= 0)
+  if (x1 < x0 || y1 < y0)
     return;
   gcol (colour);
-  for (int pass = 0; pass < 2; pass++)	/* two pixels thick */
+  plot (4, x0, y0);
+  plot (96 + 5, x1, y1);
+}
+
+static void
+rrect (int x0, int y0, int x1, int y1, int r, unsigned colour)
+{
+  rect (x0 + r, y0, x1 - r, y1, colour);
+  rect (x0, y0 + r, x1, y1 - r, colour);
+  int cx[4] = { x0 + r, x1 - r, x0 + r, x1 - r }, cy[4] = { y0 + r, y0 + r, y1 - r, y1 - r };
+  for (int i = 0; i < 4; i++)
+    {
+      plot (4, cx[i], cy[i]);
+      plot (152 + 5, cx[i] + r, cy[i]);	/* circle fill */
+    }
+}
+
+static void
+card (int x0, int y0, int x1, int y1)
+{
+  rrect (x0 - 2, y0 - 2, x1 + 2, y1 + 2, 18, C_EDGE);
+  rrect (x0, y0, x1, y1, 16, C_CARD);
+}
+
+/* --- fonts --- */
+
+static int f_small, f_text, f_bold, f_big;
+
+static void
+fonts_find (void)
+{
+  _swix (Font_FindFont, _INR (1, 5) | _OUT (0), "Homerton.Medium", 8 * 16, 8 * 16, 0, 0, &f_small);
+  _swix (Font_FindFont, _INR (1, 5) | _OUT (0), "Homerton.Medium", 11 * 16, 11 * 16, 0, 0, &f_text);
+  _swix (Font_FindFont, _INR (1, 5) | _OUT (0), "Homerton.Bold", 11 * 16, 11 * 16, 0, 0, &f_bold);
+  _swix (Font_FindFont, _INR (1, 5) | _OUT (0), "Homerton.Bold", 22 * 16, 22 * 16, 0, 0, &f_big);
+}
+
+static void
+fonts_lose (void)
+{
+  int *f[4] = { &f_small, &f_text, &f_bold, &f_big };
+  for (int i = 0; i < 4; i++)
+    if (*f[i] > 0)
+      _swix (Font_LoseFont, _IN (0), *f[i]), *f[i] = 0;
+}
+
+static int
+width (int font, const char *s)
+{
+  int mp = 0, os = 0;
+  if (font <= 0)
+    return 0;
+  _swix (Font_ScanString, _INR (0, 4) | _OUT (3), font, s, 1 << 8, 0x7FFFFFFF, 0x7FFFFFFF, &mp);
+  _swix (Font_ConverttoOS, _INR (1, 2) | _OUT (1), mp, 0, &os);
+  return os;
+}
+
+static void
+say (int font, int x, int y, unsigned fg, unsigned bg, const char *s)
+{
+  if (font <= 0)
+    {
+      _swix (Wimp_TextOp, _INR (0, 2), 0, fg, bg);
+      _swix (Wimp_TextOp, _INR (0, 5), 2u | 1u << 30, s, -1, -1, ox + x, oy + y);
+      return;
+    }
+  _swix (ColourTrans_SetFontColours, _INR (0, 3), font, bg, fg, 14);
+  _swix (Font_Paint, _INR (0, 4), font, s, 1 << 4 | 1 << 8, ox + x, oy + y);
+}
+
+static void
+say_right (int font, int x, int y, unsigned fg, unsigned bg, const char *s)
+{
+  say (font, x - width (font, s), y, fg, bg, s);
+}
+
+/* --- graphs --- */
+
+/* h[0..nhist) as a filled area with its line on top, between x0..x1 and
+   y0 (bottom) .. y1 (top), ymax at the top */
+static void
+area (const float *h, float ymax, int x0, int y0, int x1, int y1, unsigned colour, int fill)
+{
+  if (nhist < 2 || ymax <= 0)
+    return;
+  int px = 0, py = 0;
+  for (int i = 0; i < nhist; i++)
+    {
+      int x = x1 - (nhist - 1 - i) * (x1 - x0) / (HIST - 1);
+      float v = h[i] > ymax ? ymax : h[i] < 0 ? 0 : h[i];
+      int y = y0 + (int) (v / ymax * (y1 - y0));
+      if (i && fill)
+	{
+	  int lo = py < y ? py : y;
+	  rect (px, y0, x + 2, lo, mix (colour, C_CARD, 30));
+	  gcol (mix (colour, C_CARD, 30));
+	  plot (4, px, py);
+	  plot (4, x + 2, y);
+	  plot (85, py > y ? px : x + 2, lo);	/* the sloping top */
+	}
+      px = x, py = y;
+    }
+  gcol (colour);
+  for (int pass = 0; pass < 2; pass++)
     for (int i = 0; i < nhist; i++)
       {
-	int x = GX1 - (nhist - 1 - i) * (GX1 - GX0) / (HIST - 1);
+	int x = x1 - (nhist - 1 - i) * (x1 - x0) / (HIST - 1);
 	float v = h[i] > ymax ? ymax : h[i] < 0 ? 0 : h[i];
 	int y = y0 + (int) (v / ymax * (y1 - y0)) + pass * 2;
-	if (i == 0)
-	  move (x, y);
-	else
-	  draw (x, y);
+	plot (i ? 5 : 4, x, y);
       }
 }
 
 static void
-frame (int y0, int y1, const char *title, int lines, const char *(*label) (int))
+grid (int x0, int y0, int x1, int y1, int lines, const char *(*label) (int))
 {
-  rect (GX0, y0, GX1, y1, white);
-  gcol (light);
-  for (int k = 1; k < lines; k++)
+  gcol (C_GRID);
+  for (int k = 0; k <= lines; k++)
     {
       int y = y0 + (y1 - y0) * k / lines;
-      move (GX0, y);
-      draw (GX1, y);
+      plot (4, x0, y);
+      plot (5, x1, y);
+      if (label)
+	say_right (f_small, x0 - 12, y - 8, C_DIM, C_CARD, label (k));
     }
-  gcol (grey);
-  move (GX0, y0);
-  draw (GX1, y0);
-  draw (GX1, y1);
-  draw (GX0, y1);
-  draw (GX0, y0);
-  for (int k = 0; k <= lines; k++)
-    if (label)
-      text_right (GX0 - 10, y0 + (y1 - y0) * k / lines - 12, grey, label (k));
-  text (GX0, y1 + 14, black, title);
 }
 
 static const char *
@@ -345,58 +430,115 @@ fmt_mem (char *b, size_t n, uint64_t bytes)
     snprintf (b, n, "%.0f KB", bytes / 1024.0);
 }
 
+/* a figure tile: a large value, its unit and a label under it */
+static void
+tile (int x0, int y0, int x1, int y1, const char *value, const char *unit, const char *label, unsigned accent)
+{
+  card (x0, y0, x1, y1);
+  rrect (x0 + 18, y1 - 14, x0 + 70, y1 - 8, 3, accent);
+  say (f_big, x0 + 18, y0 + 58, C_TEXT, C_CARD, value);
+  if (unit[0])
+    say (f_text, x0 + 22 + width (f_big, value), y0 + 58, C_DIM, C_CARD, unit);
+  say (f_small, x0 + 18, y0 + 20, C_DIM, C_CARD, label);
+}
+
 static void
 redraw_contents (void)
 {
-  char b[200];
-  rect (0, -WIN_H, WIN_W, 0, rgb (221, 221, 221));
+  char b[200], u[16];
+  rect (0, -WIN_H, WIN_W, 0, C_BG);
 
   /* the heading */
+  int y = -24;
+  card (PAD, y - 96, WIN_W - PAD, y);
   if (problem[0])
     {
-      text (30, -70, rgb (180, 0, 0), problem);
+      say (f_bold, PAD + 24, y - 44, C_TEXT, C_CARD, "No GPU figures");
+      say (f_text, PAD + 24, y - 80, C_WARN, C_CARD, problem);
       return;
     }
-  snprintf (b, sizeof b, "%s", driver_name[0] ? driver_name : "The 3D driver");
-  text (30, -60, black, b);
-  b[0] = 0;
+  say (f_bold, PAD + 24, y - 44, C_TEXT, C_CARD, driver_name[0] ? driver_name : "The 3D driver");
   size_t n = 0;
+  b[0] = 0;
   if (cur.flags & R3D_STATS_CLOCK)
-    n += snprintf (b + n, sizeof b - n, "GPU %u MHz (up to %u)   ", cur.clock_mhz, cur.clock_max_mhz);
+    n += snprintf (b + n, sizeof b - n, "GPU up to %u MHz", cur.clock_max_mhz);
   if (cur.flags & R3D_STATS_ARM_CLOCK)
-    n += snprintf (b + n, sizeof b - n, "ARM %u MHz   ", cur.arm_mhz);
-  if (cur.flags & R3D_STATS_TEMPERATURE)
-    n += snprintf (b + n, sizeof b - n, "%.1f\xB0" "C", cur.temp_mc / 1000.0);
-  text (30, -110, grey, b);
+    n += snprintf (b + n, sizeof b - n, "%sARM %u MHz", n ? "   \xB7   " : "", cur.arm_mhz);
+  if (cur.flags & R3D_STATS_RESETS)
+    n += snprintf (b + n, sizeof b - n, "%s%u resets, %u timeouts", n ? "   \xB7   " : "", cur.resets, cur.timeouts);
+  say (f_small, PAD + 24, y - 78, C_DIM, C_CARD, b);
 
-  /* how busy each engine is */
-  int y1 = -170, y0 = -470;
-  frame (y0, y1, "How busy the GPU is", 4, pct_label);
+  /* the tiles */
+  y -= 96 + 20;
+  int tw = (WIN_W - 2 * PAD - 4 * 16) / 5, th = 120;
+  float busiest = 0;
   for (int k = 0; k < nengines; k++)
-    plot_line (busy[k], 100, y0, y1, engine_rgb (k));
-  int lx = 40, ly = y0 - 52;
+    if (nhist && busy[k][nhist - 1] > busiest)
+      busiest = busy[k][nhist - 1];
+  int x = PAD;
+  snprintf (b, sizeof b, "%.0f", busiest);
+  tile (x, y - th, x + tw, y, b, "%", "GPU busy", engine_rgb (1));
+  x += tw + 16;
+  if (cur.flags & R3D_STATS_MEMORY)
+    {
+      snprintf (b, sizeof b, "%.0f", cur.mem_used / 1048576.0);
+      snprintf (u, sizeof u, "MB");
+      tile (x, y - th, x + tw, y, b, u, "GPU memory", C_MEM);
+    }
+  else
+    tile (x, y - th, x + tw, y, "-", "", "GPU memory", C_MEM);
+  x += tw + 16;
+  if (cur.flags & R3D_STATS_CLOCK)
+    snprintf (b, sizeof b, "%u", cur.clock_mhz);
+  else
+    snprintf (b, sizeof b, "-");
+  tile (x, y - th, x + tw, y, b, "MHz", "GPU clock", rgb (76, 141, 246));
+  x += tw + 16;
+  if (cur.flags & R3D_STATS_TEMPERATURE)
+    snprintf (b, sizeof b, "%.0f", cur.temp_mc / 1000.0);
+  else
+    snprintf (b, sizeof b, "-");
+  tile (x, y - th, x + tw, y, b, "\xB0" "C", "Temperature",
+	(cur.flags & R3D_STATS_TEMPERATURE) && cur.temp_mc >= 75000 ? C_WARN : rgb (245, 165, 36));
+  x += tw + 16;
+  snprintf (b, sizeof b, "%.0f", presents_s);
+  tile (x, y - th, x + tw, y, (cur.flags & R3D_STATS_PRESENTS) ? b : "-", "", "Frames a second", rgb (182, 124, 242));
+
+  /* the engines */
+  y -= th + 20;
+  int ch = 380;
+  card (PAD, y - ch, WIN_W - PAD, y);
+  say (f_bold, PAD + 24, y - 44, C_TEXT, C_CARD, "How busy the GPU is");
+  say_right (f_small, WIN_W - PAD - 24, y - 42, C_DIM, C_CARD, "the last 75 seconds");
+  int gx0 = PAD + 90, gx1 = WIN_W - PAD - 24, gy1 = y - 66, gy0 = y - ch + 76;
+  grid (gx0, gy0, gx1, gy1, 4, pct_label);
+  if (nengines > 1)
+    area (busy[1], 100, gx0, gy0, gx1, gy1, engine_rgb (1), 1);	/* render, filled */
+  for (int k = nengines - 1; k >= 0; k--)
+    area (busy[k], 100, gx0, gy0, gx1, gy1, engine_rgb (k), 0);
+  int lx = gx0, ly = y - ch + 26;
   for (int k = 0; k < nengines; k++)
     {
       float v = nhist ? busy[k][nhist - 1] : 0;
-      snprintf (b, sizeof b, "%s %.0f%%", engine_name[k], v);
-      int w = 0;
-      _swix (Wimp_TextOp, _INR (0, 2) | _OUT (0), 1, b, 0, &w);
-      if (lx > 40 && lx + 40 + w > WIN_W - 20)
-	lx = 40, ly -= 40;		/* (a second row) */
-      rect (lx, ly + 6, lx + 30, ly + 22, engine_rgb (k));
-      text (lx + 40, ly, black, b);
-      lx += 40 + w + 36;
+      snprintf (b, sizeof b, "%s  %.0f%%", engine_name[k], v);
+      int w = width (f_small, b);
+      rrect (lx, ly + 2, lx + 22, ly + 18, 4, engine_rgb (k));
+      say (f_small, lx + 32, ly + 2, C_TEXT, C_CARD, b);
+      lx += 32 + w + 36;
     }
 
   /* memory */
-  y1 = -600, y0 = -780;
-  float used = nhist ? mem_mb[nhist - 1] : 0, peak = 0;
-  for (int i = 0; i < nhist; i++)
-    if (mem_mb[i] > peak)
-      peak = mem_mb[i];
+  y -= ch + 20;
+  ch = 250;
+  card (PAD, y - ch, WIN_W - PAD, y);
+  say (f_bold, PAD + 24, y - 44, C_TEXT, C_CARD, "GPU memory");
+  gx0 = PAD + 110, gy1 = y - 66, gy0 = y - ch + 30;
   if (cur.flags & R3D_STATS_MEMORY)
     {
-      float limit = (float) (cur.mem_limit / 1048576.0);
+      float peak = 0, limit = (float) (cur.mem_limit / 1048576.0);
+      for (int i = 0; i < nhist; i++)
+	if (mem_mb[i] > peak)
+	  peak = mem_mb[i];
       float want = peak * 1.25f > 16 ? peak * 1.25f : 16;
       mem_top = 16;
       while (mem_top < want)
@@ -406,52 +548,51 @@ redraw_contents (void)
       char a[24], c[24];
       fmt_mem (a, sizeof a, cur.mem_used);
       fmt_mem (c, sizeof c, cur.mem_limit);
-      snprintf (b, sizeof b, "GPU memory: %s in use, of up to %s", a, c);
-      frame (y0, y1, b, 4, mem_label);
-      plot_line (mem_mb, mem_top, y0, y1, rgb (200, 60, 40));
-      (void) used;
+      snprintf (b, sizeof b, "%s in use, of up to %s", a, c);
+      say_right (f_small, WIN_W - PAD - 24, y - 42, C_DIM, C_CARD, b);
+      grid (gx0, gy0, gx1, gy1, 4, mem_label);
+      area (mem_mb, mem_top, gx0, gy0, gx1, gy1, C_MEM, 1);
     }
   else
-    {
-      frame (y0, y1, "GPU memory: the driver doesn't say", 4, 0);
-    }
-
-  /* rates */
-  n = 0;
-  b[0] = 0;
-  if (cur.flags & R3D_STATS_PRESENTS)
-    n += snprintf (b + n, sizeof b - n, "Frames shown by the GPU: %.0f a second   ", presents_s);
-  if (cur.flags & R3D_STATS_DESKTOP2D)
-    n += snprintf (b + n, sizeof b - n, "Desktop 2D: %.0f a second   ", d2d_s);
-  if (cur.flags & R3D_STATS_RESETS)
-    n += snprintf (b + n, sizeof b - n, "Resets: %u", cur.resets);
-  text (30, -840, black, b);
+    say (f_text, gx0, (gy0 + gy1) / 2, C_DIM, C_CARD, "The driver doesn't say");
 
   /* programs */
-  int y = -910;
-  text (30, y, black, "Programs using the GPU");
-  y -= 50;
-  text (60, y, grey, "Program");
-  text_right (620, y, grey, "GPU");
-  text_right (900, y, grey, "Jobs a second");
-  text_right (1160, y, grey, "Memory");
-  y -= 46;
+  y -= ch + 20;
+  ch = y + WIN_H - 24;			/* to the foot of the window */
+  card (PAD, y - ch, WIN_W - PAD, y);
+  say (f_bold, PAD + 24, y - 44, C_TEXT, C_CARD, "Programs using the GPU");
+  if (cur.flags & R3D_STATS_DESKTOP2D)
+    {
+      snprintf (b, sizeof b, "desktop 2D: %.0f a second", d2d_s);
+      say_right (f_small, WIN_W - PAD - 24, y - 42, C_DIM, C_CARD, b);
+    }
+  int ry = y - 92;
+  int c_bar = PAD + 360, c_bar1 = PAD + 700, c_jobs = WIN_W - PAD - 220, c_mem = WIN_W - PAD - 24;
+  say (f_small, PAD + 24, ry, C_DIM, C_CARD, "Program");
+  say (f_small, c_bar, ry, C_DIM, C_CARD, "Share of the GPU");
+  say_right (f_small, c_jobs, ry, C_DIM, C_CARD, "Jobs a second");
+  say_right (f_small, c_mem, ry, C_DIM, C_CARD, "Memory");
+  ry -= 52;
   if (!(cur.flags & R3D_STATS_CLIENTS))
-    text (60, y, grey, "(the driver doesn't list them)");
+    say (f_text, PAD + 24, ry, C_DIM, C_CARD, "The driver doesn't list them");
   else if (!nshown)
-    text (60, y, grey, "None just now");
-  for (int i = 0; i < nshown && y > -WIN_H + 30; i++, y -= 44)
+    say (f_text, PAD + 24, ry, C_DIM, C_CARD, "None just now");
+  for (int i = 0; i < nshown && ry > -WIN_H + 50; i++, ry -= 50)
     {
       const char *nm = shown[i].name[0] ? shown[i].name : shown[i].task ? "(a task)" : "(not a Wimp task)";
-      text (60, y, black, nm);
+      say (f_text, PAD + 24, ry, C_TEXT, C_CARD, nm);
+      float p = shown[i].pct > 100 ? 100 : shown[i].pct;
+      rrect (c_bar, ry - 2, c_bar1, ry + 22, 10, C_GRID);
+      int bx = c_bar + (int) ((c_bar1 - c_bar) * p / 100);
+      if (bx > c_bar + 20)
+	rrect (c_bar, ry - 2, bx, ry + 22, 10, engine_rgb (1));
       snprintf (b, sizeof b, "%.0f%%", shown[i].pct);
-      text_right (620, y, black, b);
+      say (f_small, c_bar1 + 14, ry + 2, C_TEXT, C_CARD, b);
       snprintf (b, sizeof b, "%.0f", shown[i].jobs_s);
-      text_right (900, y, black, b);
+      say_right (f_text, c_jobs, ry, C_TEXT, C_CARD, b);
       fmt_mem (b, sizeof b, shown[i].mem);
-      text_right (1160, y, black, b);
+      say_right (f_text, c_mem, ry, C_TEXT, C_CARD, b);
     }
-  (void) text_bg;
 }
 
 /* --- the Wimp --------------------------------------------------------- */
@@ -470,7 +611,7 @@ create_window (void)
      scroll bar, adjust size */
   blk[7] = (int) (0x80000002u | (1u << 24) | (1u << 25) | (1u << 26) | (1u << 27) | (1u << 28) | (1u << 29));
   unsigned char *col = (unsigned char *) &blk[8];
-  col[0] = 7, col[1] = 2, col[2] = 7, col[3] = 1, col[4] = 3, col[5] = 1, col[6] = 12, col[7] = 0;
+  col[0] = 7, col[1] = 2, col[2] = 7, col[3] = 7, col[4] = 3, col[5] = 1, col[6] = 12, col[7] = 0;
   blk[10] = 0, blk[11] = -WIN_H, blk[12] = WIN_W, blk[13] = 0;
   blk[14] = 0x119;				/* title: text, centred, indirected */
   blk[15] = 0;
@@ -531,6 +672,28 @@ refresh (void)
     }
 }
 
+/* the programs card grows with the programs listed: so does the window's
+   work area, and its visible height where it showed it all */
+static void
+fit_height (void)
+{
+  int want = content_height ();
+  if (want == WIN_H)
+    return;
+  int st[9] = { win };
+  _swix (Wimp_GetWindowState, _IN (1), st);
+  int was_all = st[4] - st[2] >= WIN_H - 4;
+  WIN_H = want;
+  int ext[4] = { 0, -WIN_H, WIN_W, 0 };
+  _swix (Wimp_SetExtent, _INR (0, 1), win, ext);
+  if (was_all && (st[8] & (1 << 16)))	/* open, and showed it all */
+    {
+      st[2] = st[4] - WIN_H;
+      _swix (Wimp_OpenWindow, _IN (1), st);
+    }
+  _swix (Wimp_ForceRedraw, _INR (0, 4), win, 0, -WIN_H, WIN_W, 0);
+}
+
 int
 main (void)
 {
@@ -538,10 +701,12 @@ main (void)
   int task = 0;
   if (_swix (Wimp_Initialise, _INR (0, 3) | _OUT (1), 380, 0x4B534154, "GPUTop", msgs, &task))
     return 1;
+  fonts_find ();
+  sample ();
+  WIN_H = content_height ();
   win = create_window ();
   if (win < 0)
     return 1;
-  sample ();
   snprintf (title, sizeof title, "GPUTop %s%s%s", driver_name[0] ? "- " : "", driver_name, "");
   open_centred ();
   int t = 0;
@@ -568,6 +733,7 @@ main (void)
 	      {
 		_swix (Wimp_ForceRedraw, _INR (0, 2), win, 0x4B534154, 3);	/* the title bar */
 	      }
+	    fit_height ();
 	    refresh ();
 	    break;
 	  }
@@ -578,12 +744,14 @@ main (void)
 	  _swix (Wimp_OpenWindow, _IN (1), b);
 	  break;
 	case 3:				/* close: quit */
+	  fonts_lose ();
 	  _swix (Wimp_CloseDown, _INR (0, 1), task, 0x4B534154);
 	  return 0;
 	case 17:
 	case 18:
 	  if (b[4] == 0)			/* Message_Quit */
 	    {
+	      fonts_lose ();
 	      _swix (Wimp_CloseDown, _INR (0, 1), task, 0x4B534154);
 	      return 0;
 	    }

@@ -90,6 +90,19 @@
 			      -> r0 = the state now (0.10 on, drivers
 			      registered with flags bit 4)
 
+   Bit 5 (0.12 on) = the driver gives statistics (reason 6), for
+   RISC3D_Statistics.
+     r0 = 6 statistics     r1 -> buffer (zeroed by RISC3D), r2 = its size
+			      -> r2 = the size needed: struct r3d_stats
+			      (lib/r3d_stats.h), as much as fits.
+   RISC3D_Statistics (0.12 on) r0 = flags (0), r1 -> buffer (word
+			 aligned), r2 = its size -> r2 = the size needed,
+			 r3 -> the driver's name. What the best driver has
+			 done: its engines' jobs and time, memory, clock,
+			 its programs (lib/r3d_stats.h). Error &823D05 if
+			 the driver doesn't give them (flags bit 5).
+			 !GPUTop shows them.
+
    RISC3D_Describe (0.09 on) r0 = flags (0), r1 -> buffer, r2 = its size
 			 -> r2 = the size needed (1: the driver has nothing
 			 to say; the buffer holds ""), r3 -> the driver's
@@ -145,6 +158,7 @@ ERROR_BLOCK (err_full, 0x823D01, "Too many 3D contexts or drivers");
 ERROR_BLOCK (err_handle, 0x823D02, "Not a RISC3D context");
 ERROR_BLOCK (err_noshare, 0x823D03, "This 3D driver can't share objects between contexts");
 ERROR_BLOCK (err_no2d, 0x823D04, "This 3D driver doesn't do the desktop's 2D on the GPU");
+ERROR_BLOCK (err_nostats, 0x823D05, "This 3D driver doesn't give statistics");
 
 static unsigned
 this_task (void)
@@ -352,7 +366,7 @@ mod_swi (unsigned number, regs *r)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
 	  c += ctx[i].used;
-	r->r[0] = 11;
+	r->r[0] = 12;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -387,7 +401,7 @@ mod_swi (unsigned number, regs *r)
 		memset (drv[i].name, 0, sizeof drv[i].name);
 		memcpy (drv[i].name, s, l);
 		drv[i].r12 = r->r[2];
-		drv[i].flags = r->r[4] & 31;	/* (0.09: bit 3; 0.10: bit 4) */
+		drv[i].flags = r->r[4] & 63;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5) */
 		drv[i].ioctl = drv[i].flags & 1 ? r->r[5] : 0;
 		drv[i].drm_name = drv[i].flags & 1 ? r->r[6] : 0;
 		drv[i].entry = r->r[1];
@@ -508,6 +522,28 @@ mod_swi (unsigned number, regs *r)
 	  return e;
 	r->r[0] = q.r[0];
 	r->r[1] = (unsigned) drv[b].name;
+	return 0;
+      }
+    case 7:				/* (0.12) Statistics */
+      {
+	look_now ();
+	int b = best_driver ();
+	if (r->r[0] || (r->r[1] & 3))
+	  return ERR (err_swi);
+	if (b < 0)
+	  return ERR (err_nodriver);
+	if (!(drv[b].flags & 32))
+	  return ERR (err_nostats);
+	unsigned size = r->r[2] & ~3u;
+	unsigned *buf = (unsigned *) r->r[1];
+	for (unsigned k = 0; k < size / 4; k++)
+	  buf[k] = 0;
+	regs q = {{ 6, r->r[1], size }};
+	oserror *e = call_driver (drv[b].entry, drv[b].r12, &q);
+	if (e)
+	  return e;
+	r->r[2] = q.r[2];
+	r->r[3] = (unsigned) drv[b].name;
 	return 0;
       }
     }

@@ -1,0 +1,3 @@
+| !GPUTop
+If "<GPUTop$Dir>" = "" then Set GPUTop$Dir <Obey$Dir>
+IconSprites <GPUTop$Dir>.!Sprites

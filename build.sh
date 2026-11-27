@@ -237,6 +237,11 @@ ${T}gcc $AC -Wno-format-truncation $I -static -o out/obj/risc3dsetup.elf config/
 ${T}strip out/obj/risc3dsetup.elf
 "${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/risc3dsetup.elf "out/RISC3DSetup-RunImage,ff8" >/dev/null
 
+# !GPUTop (release 0.26 on): what the driver's GPU is doing (RISC3D_Statistics)
+${T}gcc $AC -Wno-format-truncation -Ilib -static -o out/obj/gputop.elf apps/GPUTop/gputop.c
+${T}strip out/obj/gputop.elf
+"${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/gputop.elf "out/GPUTop-RunImage,ff8" >/dev/null
+
 # !RISC3D 0.07-1 (release 0.13): RISC3D 0.07; with !RISC3DSetup, for
 # !Boot.Resources.Configure
 P=config/RISC3DSetup

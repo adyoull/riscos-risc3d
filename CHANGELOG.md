@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased: !GPUTop and RISC3D_Statistics, 27 Nov 2026
+
+The owner asked for a GPU monitor like gputop (github.com/rib/gputop). This is stage 1: what the driver can already count, shown live. Stage 2, the GPU's hardware counters, waits for V3DRender.
+
+- **RISC3D module 0.12: `RISC3D_Statistics` (&5AF87)** and driver reason 6 (flags bit 5).
+  - **The block:** a driver-neutral `struct r3d_stats` (`lib/r3d_stats.h`, MIT) with:
+    - up to 8 engines (name, jobs, busy ns);
+    - the driver's clock in ns;
+    - memory in use and its limit;
+    - the GPU's and the ARM's clocks, and the temperature;
+    - resets and timeouts;
+    - presents and desktop 2D operations;
+    - each client (task handle, name, jobs, busy ns, memory).
+  - **Calling:** RISC3D zeroes the caller's buffer, then calls the best driver. Error &823D05 if that driver doesn't offer it.
+  - Info r0 = 12. !RISC3D's !Boot and !Run RMEnsure 0.12.
+- **!GPUTop 0.01** (`apps/GPUTop`): a Wimp window that samples RISC3D_Statistics twice a second and shows:
+  - a 75-second graph of each engine's busy %, and one of GPU memory against its limit;
+  - the clocks and temperature;
+  - frames shown and desktop 2D a second;
+  - a table of programs with their GPU share, jobs a second and memory.
+
+  Only through RISC3D, never the driver's own SWIs. `*Set GPUTop$Demo 1` shows made-up figures, to try the window without a driver that gives statistics. Its icon is `art/gputop_icon.py`.
+- **Tested on the owner's Pi 4** (TestAgent, from `$.Test.GPUTop`):
+  - RISC3D 0.12 loaded over 0.10, and V3DRender 0.39 registered.
+  - !GPUTop said "The 3D driver here doesn't give statistics yet", as V3DRender has no reason 6 yet.
+  - In demo mode, the graphs, legend and program table drew as intended (`docs/images/gputop-demo.png`).
+- **Waiting for:**
+  - V3DRender to answer reason 6 (`V3DRender/handoffs/2026-11-27-risc3d-statistics-reason-6-and-perfmon.md`);
+  - then a release with !GPUTop in the zip.
+- **Later:** Linux3D could answer reason 6 on ROL from the kernel's per-process GPU statistics, through rol-3d.
+
 ## Release 0.25 (26 Nov 2026): !RISC3D 0.11-5
 
 - **V3DRender 0.39** (md5 b075c396e5a562f338984a0493eb81a8), answering David Sharp's Doom 3 full-game findings (`V3DRender/handoffs/2026-11-26-risc3d-david-sharp-doom3-full-game-buffers.md`):

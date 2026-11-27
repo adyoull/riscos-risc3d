@@ -1,0 +1,19 @@
+!GPUTop 0.01 (27 Nov 2026)
+
+Shows what your 3D driver's GPU is doing, twice a second:
+
+- how busy each of the GPU's engines is (bin, render, TFU, compute),
+  as a graph of the last 75 seconds;
+- the GPU's memory in use, against the most it may have;
+- the GPU's and the ARM's clocks, and the chip's temperature;
+- frames shown by the GPU, and desktop copies and fills on the GPU,
+  a second;
+- each program with the GPU open: its share of the GPU, its jobs a
+  second, and its memory.
+
+It needs RISC3D 0.12 or later (!RISC3D in !Boot.Resources), and a 3D
+driver that gives statistics: V3DRender, on a Raspberry Pi 4, 400 or
+CM4. Close the window to quit.
+
+Part of RISC3D: github.com/adyoull/riscos-risc3d
+Copyright (c) 2026 Andrew Youll. MIT licence.

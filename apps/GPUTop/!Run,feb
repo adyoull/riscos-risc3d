@@ -1,0 +1,12 @@
+| !GPUTop: what the 3D driver's GPU is doing, as it happens
+Set GPUTop$Dir <Obey$Dir>
+IconSprites <GPUTop$Dir>.!Sprites
+| (a GCCSDK program: needs SharedUnixLibrary and ARMEABISupport loaded)
+RMEnsure SharedUnixLibrary 1.16 IfThere System:Modules.SharedULib Then RMLoad System:Modules.SharedULib
+RMEnsure SharedUnixLibrary 1.16 Error !GPUTop needs SharedUnixLibrary 1.16 or later. Install it with PackMan.
+RMEnsure ARMEABISupport 0 IfThere System:Modules.ARMEABISupport Then RMLoad System:Modules.ARMEABISupport
+RMEnsure ARMEABISupport 0 Error !GPUTop needs the ARMEABISupport module. Install it with PackMan.
+| (RISC3D 0.12 on gives the statistics)
+RMEnsure RISC3D 0.12 IfThere <RISC3D$Dir>.RISC3D Then RMLoad <RISC3D$Dir>.RISC3D
+WimpSlot -min 1280k -max 1280k
+Run <GPUTop$Dir>.!RunImage %*0

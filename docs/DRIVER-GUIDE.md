@@ -97,7 +97,7 @@ your finalisation.
 | r1 | your entry point (section 4) |
 | r2 | the value for r12 when it's called (your private word, or 0) |
 | r3 | → your name, shown by `*RISC3D` (up to 47 characters) |
-| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on) |
+| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on); bit 5 = you give statistics (reason 6, RISC3D 0.12 on) |
 | r5 | DRM device: your ioctl SWI's number |
 | r6 | DRM device: → the name of Mesa's driver for your GPU ("v3d", "etnaviv", ...) |
 
@@ -170,6 +170,21 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
   - **The default:** keep your own (off is recommended) until you're told otherwise.
   - **The saved choice:** Configure's RISC3D window keeps the user's choice as `RISC3D$2D` (on, async or off) in `Choices:RISC3D.Settings`. RISC3D gives it to you with reason 5 on a callback soon after you register, not inside your own initialisation. If the variable isn't set, you aren't called.
   - **Programs reach it** through `RISC3D_Desktop2D` (&5AF86): r0 = -1, 0, 1 or 2 → r0 = the state, r1 → your name. Error &823D04 if the driver in use doesn't offer it.
+- **Statistics (reason 6):** only if you registered with flags bit 5. This is for monitors such as !GPUTop.
+  - **The call:** r1 → a buffer, already zeroed by RISC3D, word-aligned; r2 = its size. Fill `struct r3d_stats` (`lib/r3d_stats.h`) as far as it fits. Set `version` (1), `size` (the bytes you wrote), and in `flags` the parts you filled. Return the size the whole block needs in r2.
+  - **What goes in:**
+    - your engines (up to 8, each a name, jobs finished and their busy time in ns);
+    - your clock in ns (`now_ns`), so a monitor can turn two samples into rates;
+    - memory in use and the most you may have;
+    - the GPU's clock, the ARM's, and the temperature;
+    - resets and timeouts;
+    - frames shown by your present and desktop 2D operations;
+    - each program with you open: Wimp task handle, task name, jobs, busy time and memory.
+  - **Rules:**
+    - Counts and times only go up while you're loaded.
+    - Leave out what you don't know and clear its flag.
+    - Don't wait for the GPU or claim memory: you're called from a SWI, perhaps twice a second.
+  - **Programs reach it** through `RISC3D_Statistics` (&5AF87): r0 = 0, r1 → buffer, r2 = size → r2 = size needed, r3 → your name. Error &823D05 if the driver in use doesn't offer it.
 - **Hardware:** only if you registered with flags bit 3. Write what you know
   about the GPU itself as lines of `label` TAB `value`, each ended by a
   line feed, then a 0. For example: `GPU` TAB `V3D 4.2, revision 14`,

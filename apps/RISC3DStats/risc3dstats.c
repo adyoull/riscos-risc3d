@@ -1,4 +1,4 @@
-/* !GPUTop: what the 3D driver's GPU is doing, as it happens.
+/* !RISC3DStats (was !RISC3DStats to 0.03): what the 3D driver's GPU is doing, as it happens.
 
    Twice a second it asks RISC3D for the driver's statistics
    (RISC3D_Statistics, RISC3D 0.12 on; lib/r3d_stats.h) and shows:
@@ -15,6 +15,8 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.04 (27 Nov 2026): renamed !RISC3DStats (from !GPUTop), at the owner's
+   request; the window's title is "RISC3D Stats".
    0.03 (27 Nov 2026): drawn into a sprite, then plotted: no flicker.
    0.02 (27 Nov 2026): a dark dashboard: rounded cards, the main figures
    as large numbers, filled graphs, a share bar for each program, and
@@ -30,7 +32,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.02 (27 Nov 2026)"
+#define VERSION "0.04 (27 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -86,7 +88,7 @@ prev_client (uint32_t task, const char *name)
 }
 
 /* A test of the window with made-up figures, for when no driver gives
-   statistics yet: *Set GPUTop$Demo 1 before starting it. */
+   statistics yet: *Set RISC3DStats$Demo 1 before starting it. */
 static _kernel_oserror *
 demo (struct r3d_stats *s, const char **name)
 {
@@ -130,7 +132,7 @@ demo (struct r3d_stats *s, const char **name)
       s->client[i].jobs = (uint32_t) cj[i];
       s->client[i].mem_bytes = (uint64_t) (i == 0 ? 120 : i == 1 ? 64 : 2) << 20;
     }
-  *name = "Demo figures (GPUTop$Demo)";
+  *name = "Demo figures (RISC3DStats$Demo)";
   return 0;
 }
 
@@ -141,7 +143,7 @@ sample (void)
   const char *name = 0;
   static int demo_on = -1;
   if (demo_on < 0)
-    demo_on = getenv ("GPUTop$Demo") != 0;
+    demo_on = getenv ("RISC3DStats$Demo") != 0;
   _kernel_oserror *e = demo_on ? demo (&cur, &name)
     : _swix (RISC3D_Statistics, _INR (0, 2) | _OUTR (2, 3), 0, &cur, (int) BUFSIZE, &size, &name);
   if (e)
@@ -160,7 +162,7 @@ sample (void)
   snprintf (driver_name, sizeof driver_name, "%s", name ? name : "");
   if (cur.version < 1)
     {
-      snprintf (problem, sizeof problem, "The driver's statistics are in a form this !GPUTop doesn't know.");
+      snprintf (problem, sizeof problem, "The driver's statistics are in a form this !RISC3DStats doesn't know.");
       return;
     }
   if (have_prev && cur.now_ns <= prev.now_ns)
@@ -599,7 +601,7 @@ redraw_contents (void)
 /* --- the Wimp --------------------------------------------------------- */
 
 static int win = -1;
-static char title[64] = "GPUTop";
+static char title[64] = "RISC3D Stats";
 
 static int
 create_window (void)
@@ -672,7 +674,7 @@ sprite_make (void)
   spr_area[2] = 16;
   _swix (OS_SpriteOp, _INR (0, 1), 256 + 9, spr_area);
   unsigned mode = (unsigned) type << 27 | (unsigned) (180 >> ey) << 14 | (unsigned) (180 >> ex) << 1 | 1u;
-  if (_swix (OS_SpriteOp, _INR (0, 6), 256 + 15, spr_area, "gputop", 0, w, h, mode))
+  if (_swix (OS_SpriteOp, _INR (0, 6), 256 + 15, spr_area, "stats", 0, w, h, mode))
     {
       free (spr_area);
       spr_area = 0;
@@ -688,7 +690,7 @@ sprite_render (void)
   if (!sprite_make ())
     return;
   int s0, s1, s2, s3;
-  if (_swix (OS_SpriteOp, _INR (0, 3) | _OUTR (0, 3), 256 + 60, spr_area, "gputop", 0, &s0, &s1, &s2, &s3))
+  if (_swix (OS_SpriteOp, _INR (0, 3) | _OUTR (0, 3), 256 + 60, spr_area, "stats", 0, &s0, &s1, &s2, &s3))
     {
       free (spr_area);
       spr_area = 0;
@@ -705,7 +707,7 @@ paint (int *b)
   ox = b[1] - b[5];
   oy = b[4] - b[6];
   if (spr_area)
-    _swix (OS_SpriteOp, _INR (0, 7), 256 + 52, spr_area, "gputop", ox, oy - WIN_H, 0, 0, 0);
+    _swix (OS_SpriteOp, _INR (0, 7), 256 + 52, spr_area, "stats", ox, oy - WIN_H, 0, 0, 0);
   else
     redraw_contents ();
 }
@@ -766,7 +768,7 @@ main (void)
 {
   static int msgs[] = { 0x400C1, 0 };	/* Message_ModeChange */
   int task = 0;
-  if (_swix (Wimp_Initialise, _INR (0, 3) | _OUT (1), 380, 0x4B534154, "GPUTop", msgs, &task))
+  if (_swix (Wimp_Initialise, _INR (0, 3) | _OUT (1), 380, 0x4B534154, "RISC3D Stats", msgs, &task))
     return 1;
   fonts_find ();
   sample ();
@@ -774,7 +776,7 @@ main (void)
   win = create_window ();
   if (win < 0)
     return 1;
-  snprintf (title, sizeof title, "GPUTop %s%s%s", driver_name[0] ? "- " : "", driver_name, "");
+  snprintf (title, sizeof title, "RISC3D Stats%s%s", driver_name[0] ? " - " : "", driver_name);
   sprite_render ();
   open_centred ();
   int t = 0;
@@ -796,7 +798,7 @@ main (void)
 	    char old[64];
 	    snprintf (old, sizeof old, "%s", title);
 	    sample ();
-	    snprintf (title, sizeof title, "GPUTop %s%s", driver_name[0] ? "- " : "", driver_name);
+	    snprintf (title, sizeof title, "RISC3D Stats%s%s", driver_name[0] ? " - " : "", driver_name);
 	    if (strcmp (old, title))
 	      {
 		_swix (Wimp_ForceRedraw, _INR (0, 2), win, 0x4B534154, 3);	/* the title bar */

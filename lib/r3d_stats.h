@@ -1,5 +1,5 @@
 /* RISC3D_Statistics (RISC3D 0.12 on): what the 3D driver has done, for
-   monitors such as !GPUTop. Driver-neutral: a driver fills what it knows
+   monitors such as !RISC3DStats. Driver-neutral: a driver fills what it knows
    and says so in flags.
 
    SWI RISC3D_Statistics (&5AF87)

@@ -101,7 +101,7 @@
 			 done: its engines' jobs and time, memory, clock,
 			 its programs (lib/r3d_stats.h). Error &823D05 if
 			 the driver doesn't give them (flags bit 5).
-			 !GPUTop shows them.
+			 !RISC3DStats shows them.
 
    RISC3D_Describe (0.09 on) r0 = flags (0), r1 -> buffer, r2 = its size
 			 -> r2 = the size needed (1: the driver has nothing

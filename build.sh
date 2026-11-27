@@ -237,10 +237,11 @@ ${T}gcc $AC -Wno-format-truncation $I -static -o out/obj/risc3dsetup.elf config/
 ${T}strip out/obj/risc3dsetup.elf
 "${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/risc3dsetup.elf "out/RISC3DSetup-RunImage,ff8" >/dev/null
 
-# !GPUTop (release 0.26 on): what the driver's GPU is doing (RISC3D_Statistics)
-${T}gcc $AC -Wno-format-truncation -Ilib -static -o out/obj/gputop.elf apps/GPUTop/gputop.c
-${T}strip out/obj/gputop.elf
-"${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/gputop.elf "out/GPUTop-RunImage,ff8" >/dev/null
+# !RISC3DStats (was !GPUTop; release 0.27 on): what the driver's GPU is
+# doing (RISC3D_Statistics)
+${T}gcc $AC -Wno-format-truncation -Ilib -static -o out/obj/risc3dstats.elf apps/RISC3DStats/risc3dstats.c
+${T}strip out/obj/risc3dstats.elf
+"${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/risc3dstats.elf "out/RISC3DStats-RunImage,ff8" >/dev/null
 
 # !RISC3D 0.07-1 (release 0.13): RISC3D 0.07; with !RISC3DSetup, for
 # !Boot.Resources.Configure
@@ -511,7 +512,8 @@ kit out/RISC3D-0.12-1.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
   "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8"
 
 # !RISC3D 0.12-2 (release 0.27, 27 Nov 2026): V3DRender 0.44 (gives
-# statistics, reason 6), and !GPUTop 0.03 in the zip
+# statistics, reason 6), and !GPUTop 0.03 in the zip. (Kept as delivered;
+# its sources have since been renamed !RISC3DStats, so a rebuild would differ.)
 kit out/RISC3D-0.12-2.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
   "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
   "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "out/modules/Linux3D,ffa=GPU/Linux3D,ffa" \
@@ -522,6 +524,22 @@ kit out/RISC3D-0.12-2.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
   "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
   "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
   "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
-  "apps/GPUTop/!Boot,feb=/!GPUTop/!Boot,feb" "apps/GPUTop/!Run,feb=/!GPUTop/!Run,feb" \
-  "apps/GPUTop/!Help,fff=/!GPUTop/!Help,fff" "apps/GPUTop/!Sprites,ff9=/!GPUTop/!Sprites,ff9" \
-  "apps/GPUTop/!Sprites11,ff9=/!GPUTop/!Sprites11,ff9" "out/GPUTop-RunImage,ff8=/!GPUTop/!RunImage,ff8"
+  "apps/RISC3DStats/!Boot,feb=/!GPUTop/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!GPUTop/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!GPUTop/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!GPUTop/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!GPUTop/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!GPUTop/!RunImage,ff8"
+
+# !RISC3D 0.12-3 (release 0.28, 27 Nov 2026): as 0.12-2, with !GPUTop
+# renamed !RISC3DStats (0.04)
+kit out/RISC3D-0.12-3.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "out/modules/Linux3D,ffa=GPU/Linux3D,ffa" \
+  "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"

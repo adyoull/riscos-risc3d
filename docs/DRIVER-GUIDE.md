@@ -170,7 +170,7 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
   - **The default:** keep your own (off is recommended) until you're told otherwise.
   - **The saved choice:** Configure's RISC3D window keeps the user's choice as `RISC3D$2D` (on, async or off) in `Choices:RISC3D.Settings`. RISC3D gives it to you with reason 5 on a callback soon after you register, not inside your own initialisation. If the variable isn't set, you aren't called.
   - **Programs reach it** through `RISC3D_Desktop2D` (&5AF86): r0 = -1, 0, 1 or 2 → r0 = the state, r1 → your name. Error &823D04 if the driver in use doesn't offer it.
-- **Statistics (reason 6):** only if you registered with flags bit 5. This is for monitors such as !GPUTop.
+- **Statistics (reason 6):** only if you registered with flags bit 5. This is for monitors such as !RISC3DStats.
   - **The call:** r1 → a buffer, already zeroed by RISC3D, word-aligned; r2 = its size. Fill `struct r3d_stats` (`lib/r3d_stats.h`) as far as it fits. Set `version` (1), `size` (the bytes you wrote), and in `flags` the parts you filled. Return the size the whole block needs in r2.
   - **What goes in:**
     - your engines (up to 8, each a name, jobs finished and their busy time in ns);

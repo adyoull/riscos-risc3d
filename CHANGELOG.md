@@ -1,5 +1,17 @@
 # Changelog
 
+## Release 0.28 (27 Nov 2026): !RISC3D 0.12-3, !GPUTop renamed !RISC3DStats
+
+- **!GPUTop is now !RISC3DStats 0.04,** at the owner's request.
+  - Its folder is `apps/RISC3DStats` and its source `risc3dstats.c`.
+  - The task and the window's title are "RISC3D Stats".
+  - The system variables are `RISC3DStats$Dir` and `RISC3DStats$Demo`.
+  - **The icon's sprite is `!risc3dstats`.** There's no `sm!` sprite: that name would be 14 characters, past the 12 a sprite name can have, so the Wimp scales the large one.
+  - The pictures are `docs/images/risc3dstats-*.png`, and the icon script is `art/risc3dstats_icon.py`.
+  - **Checked on the owner's Pi** (`$.Test.RISC3DStats`, demo mode): the Filer shows the icon, and the task and title are "RISC3D Stats".
+- **!RISC3D 0.12-3:** as 0.12-2 apart from the app's name. 0.12-2 (release 0.27) was delivered but not published, so it isn't rebuilt. Its build.sh entry now names the renamed sources, and is kept.
+- The entries below keep the name !GPUTop as it was then.
+
 ## Release 0.27 (27 Nov 2026): !RISC3D 0.12-2, with !GPUTop
 
 - **V3DRender 0.44** (md5 fa6ca89f74321bcbda83ef3d49c5f3d9):

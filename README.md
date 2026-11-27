@@ -7,7 +7,7 @@ above it, 3D drivers below it. Programs use Mesa as they do now; where a
 driver is registered the drawing is done by the machine's GPU driver, and
 where none is, Mesa draws in software as before.
 
-**Release 0.28, 27 November 2026.** New in 0.27 and 0.28: **!RISC3DStats**, a live
+**Release 0.29, 27 November 2026.** New in 0.27 to 0.29: **!RISC3DStats**, a live
 monitor of what the GPU is doing, and V3DRender 0.44. Earlier releases
 added: Configure's RISC3D page (0.13 to 0.18), switching the desktop's 2D
 on and off there (0.19), the GPU copying 3D frames into windows, scaled if

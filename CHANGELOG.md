@@ -1,5 +1,13 @@
 # Changelog
 
+## Release 0.29 (27 Nov 2026): !RISC3D 0.12-4, !RISC3DStats's icon from the RISC3D logo
+
+- **!RISC3DStats 0.05: a new icon,** at the owner's request ("based on the RISC3D logo").
+  - It's the RISC3D cube, drawn by `draw.py`'s `cube()`, up and to the left, with a small dark monitor in front of its lower right. The monitor shows a green graph line and three orange bars.
+  - `art/risc3dstats_icon.py` draws it, and `art/RISC3DStats-icon-512.png` and `-68.png` are kept. The sprites are `!risc3dstats` at 34 (90 dpi) and 68 (180 dpi).
+  - **Checked in the Filer on the owner's Pi** (`$.Test.RISC3DStats`).
+- **!RISC3D 0.12-4:** as 0.12-3 apart from that. 0.12-3 (release 0.28) was delivered but not published, so it isn't rebuilt.
+
 ## Release 0.28 (27 Nov 2026): !RISC3D 0.12-3, !GPUTop renamed !RISC3DStats
 
 - **!GPUTop is now !RISC3DStats 0.04,** at the owner's request.

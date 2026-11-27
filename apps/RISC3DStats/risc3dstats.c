@@ -15,6 +15,8 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.05 (27 Nov 2026): a new icon, from the RISC3D logo's cube with a small
+   graph panel in front (art/risc3dstats_icon.py).
    0.04 (27 Nov 2026): renamed !RISC3DStats (from !GPUTop), at the owner's
    request; the window's title is "RISC3D Stats".
    0.03 (27 Nov 2026): drawn into a sprite, then plotted: no flicker.
@@ -32,7 +34,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.04 (27 Nov 2026)"
+#define VERSION "0.05 (27 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */

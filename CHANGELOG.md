@@ -1,5 +1,16 @@
 # Changelog
 
+## Release 0.27 (27 Nov 2026): !RISC3D 0.12-2, with !GPUTop
+
+- **V3DRender 0.44** (md5 fa6ca89f74321bcbda83ef3d49c5f3d9):
+  - It answers reason 6, registering with flags 1 | 8 | 16 | 32.
+  - It fills `struct r3d_stats` with flags &FF: five engines, the clocks, temperature, memory, presents and 2D, and one client per program file.
+- **!GPUTop 0.03 is in the zip** (`!GPUTop`).
+  - 0.03 draws each sample into a sprite in the screen's depth, then plots it, so it no longer flickers. Below 16 bpp it draws straight to the screen. WimpSlot 6144k.
+  - **Run on the owner's Pi 4** with V3DRender 0.44 and RISC3D 0.12, with YSFlight running (`docs/images/gputop-pi4-ysflight.png`). YSFlight was listed with 4% of the GPU, 63-64 jobs a second and 31 MB. Memory was 36 MB of 1024, the GPU clock 500 MHz and the temperature 33-37 °C.
+- **Correction to 0.26's notes:** 0 A.D. at full screen is about 12 fps at 1920x1200 with the scene drawn, not 31-32. V3DRender's first figure was taken with a black view. 0.26 wasn't published; 0.27 replaces it.
+- **Unchanged:** RISC3D 0.12, !RISC3DSetup 1.12, Linux3D 0.06, DAClamp and client 0.13.
+
 ## Release 0.26 (27 Nov 2026): !RISC3D 0.12-1
 
 - **V3DRender 0.43** (md5 12213949297376d92878baa4d317ccb9):

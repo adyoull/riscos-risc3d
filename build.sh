@@ -509,3 +509,19 @@ kit out/RISC3D-0.12-1.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
   "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
   "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
   "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8"
+
+# !RISC3D 0.12-2 (release 0.27, 27 Nov 2026): V3DRender 0.44 (gives
+# statistics, reason 6), and !GPUTop 0.03 in the zip
+kit out/RISC3D-0.12-2.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "out/modules/Linux3D,ffa=GPU/Linux3D,ffa" \
+  "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/GPUTop/!Boot,feb=/!GPUTop/!Boot,feb" "apps/GPUTop/!Run,feb=/!GPUTop/!Run,feb" \
+  "apps/GPUTop/!Help,fff=/!GPUTop/!Help,fff" "apps/GPUTop/!Sprites,ff9=/!GPUTop/!Sprites,ff9" \
+  "apps/GPUTop/!Sprites11,ff9=/!GPUTop/!Sprites11,ff9" "out/GPUTop-RunImage,ff8=/!GPUTop/!RunImage,ff8"

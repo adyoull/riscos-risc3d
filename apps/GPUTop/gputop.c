@@ -15,6 +15,7 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.03 (27 Nov 2026): drawn into a sprite, then plotted: no flicker.
    0.02 (27 Nov 2026): a dark dashboard: rounded cards, the main figures
    as large numbers, filled graphs, a share bar for each program, and
    the outline fonts.
@@ -640,6 +641,75 @@ open_centred (void)
   _swix (Wimp_OpenWindow, _IN (1), b);
 }
 
+/* (0.03) Drawn once a sample into a sprite in the screen's own depth,
+   then plotted: the window no longer flickers as it's repainted. If the
+   sprite can't be made (no memory), it's drawn straight to the screen as
+   before. */
+static int *spr_area;
+static int spr_w, spr_h, spr_ex, spr_ey, spr_log2bpp;
+
+static int
+sprite_make (void)
+{
+  int ex = 1, ey = 1, l2 = 5;
+  _swix (OS_ReadModeVariable, _INR (0, 1) | _OUT (2), -1, 4, &ex);
+  _swix (OS_ReadModeVariable, _INR (0, 1) | _OUT (2), -1, 5, &ey);
+  _swix (OS_ReadModeVariable, _INR (0, 1) | _OUT (2), -1, 9, &l2);
+  int w = WIN_W >> ex, h = WIN_H >> ey;
+  if (spr_area && w == spr_w && h == spr_h && ex == spr_ex && ey == spr_ey && l2 == spr_log2bpp)
+    return 1;
+  free (spr_area);
+  spr_area = 0;
+  if (l2 < 4)				/* 256 colours or fewer: draw directly */
+    return 0;
+  int type = l2 == 5 ? 6 : 5;		/* 32 or 16 bits a pixel */
+  int row = l2 == 5 ? w * 4 : ((w * 2 + 3) & ~3);
+  int size = 16 + 44 + row * h + 16;
+  spr_area = malloc (size);
+  if (!spr_area)
+    return 0;
+  spr_area[0] = size;
+  spr_area[2] = 16;
+  _swix (OS_SpriteOp, _INR (0, 1), 256 + 9, spr_area);
+  unsigned mode = (unsigned) type << 27 | (unsigned) (180 >> ey) << 14 | (unsigned) (180 >> ex) << 1 | 1u;
+  if (_swix (OS_SpriteOp, _INR (0, 6), 256 + 15, spr_area, "gputop", 0, w, h, mode))
+    {
+      free (spr_area);
+      spr_area = 0;
+      return 0;
+    }
+  spr_w = w, spr_h = h, spr_ex = ex, spr_ey = ey, spr_log2bpp = l2;
+  return 1;
+}
+
+static void
+sprite_render (void)
+{
+  if (!sprite_make ())
+    return;
+  int s0, s1, s2, s3;
+  if (_swix (OS_SpriteOp, _INR (0, 3) | _OUTR (0, 3), 256 + 60, spr_area, "gputop", 0, &s0, &s1, &s2, &s3))
+    {
+      free (spr_area);
+      spr_area = 0;
+      return;
+    }
+  ox = 0, oy = WIN_H;			/* the sprite's bottom left is (0, -WIN_H) */
+  redraw_contents ();
+  _swix (OS_SpriteOp, _INR (0, 3), s0, s1, s2, s3);
+}
+
+static void
+paint (int *b)
+{
+  ox = b[1] - b[5];
+  oy = b[4] - b[6];
+  if (spr_area)
+    _swix (OS_SpriteOp, _INR (0, 7), 256 + 52, spr_area, "gputop", ox, oy - WIN_H, 0, 0, 0);
+  else
+    redraw_contents ();
+}
+
 static void
 redraw (int *b)
 {
@@ -648,9 +718,7 @@ redraw (int *b)
   _swix (Wimp_RedrawWindow, _IN (1) | _OUT (0), b, &more);
   while (more)
     {
-      ox = b[1] - b[5];
-      oy = b[4] - b[6];
-      redraw_contents ();
+      paint (b);
       _swix (Wimp_GetRectangle, _IN (1) | _OUT (0), b, &more);
     }
 }
@@ -659,15 +727,14 @@ static void
 refresh (void)
 {
   int b[11];
+  sprite_render ();
   b[0] = win;
   b[1] = 0, b[2] = -WIN_H, b[3] = WIN_W, b[4] = 0;
   int more = 0;
   _swix (Wimp_UpdateWindow, _IN (1) | _OUT (0), b, &more);
   while (more)
     {
-      ox = b[1] - b[5];
-      oy = b[4] - b[6];
-      redraw_contents ();
+      paint (b);
       _swix (Wimp_GetRectangle, _IN (1) | _OUT (0), b, &more);
     }
 }
@@ -697,7 +764,7 @@ fit_height (void)
 int
 main (void)
 {
-  static int msgs[] = { 0 };
+  static int msgs[] = { 0x400C1, 0 };	/* Message_ModeChange */
   int task = 0;
   if (_swix (Wimp_Initialise, _INR (0, 3) | _OUT (1), 380, 0x4B534154, "GPUTop", msgs, &task))
     return 1;
@@ -708,6 +775,7 @@ main (void)
   if (win < 0)
     return 1;
   snprintf (title, sizeof title, "GPUTop %s%s%s", driver_name[0] ? "- " : "", driver_name, "");
+  sprite_render ();
   open_centred ();
   int t = 0;
   _swix (OS_ReadMonotonicTime, _OUT (0), &t);
@@ -749,6 +817,8 @@ main (void)
 	  return 0;
 	case 17:
 	case 18:
+	  if (b[4] == 0x400C1)		/* the mode changed: a new sprite */
+	    refresh ();
 	  if (b[4] == 0)			/* Message_Quit */
 	    {
 	      fonts_lose ();

@@ -8,5 +8,5 @@ RMEnsure ARMEABISupport 0 IfThere System:Modules.ARMEABISupport Then RMLoad Syst
 RMEnsure ARMEABISupport 0 Error !GPUTop needs the ARMEABISupport module. Install it with PackMan.
 | (RISC3D 0.12 on gives the statistics)
 RMEnsure RISC3D 0.12 IfThere <RISC3D$Dir>.RISC3D Then RMLoad <RISC3D$Dir>.RISC3D
-WimpSlot -min 1280k -max 1280k
+WimpSlot -min 6144k -max 6144k
 Run <GPUTop$Dir>.!RunImage %*0

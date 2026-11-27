@@ -7,8 +7,9 @@ above it, 3D drivers below it. Programs use Mesa as they do now; where a
 driver is registered the drawing is done by the machine's GPU driver, and
 where none is, Mesa draws in software as before.
 
-**Release 0.29, 27 November 2026.** New in 0.27 to 0.29: **!RISC3DStats**, a live
-monitor of what the GPU is doing, and V3DRender 0.44. Earlier releases
+**Release 0.30, 27 November 2026.** New in 0.27 to 0.30: **!RISC3DStats**, a live
+monitor of what the GPU is doing, with its performance counters, and
+V3DRender 0.45. Earlier releases
 added: Configure's RISC3D page (0.13 to 0.18), switching the desktop's 2D
 on and off there (0.19), the GPU copying 3D frames into windows, scaled if
 need be (0.20 to 0.23), a buffer area that grows to 1 GB as programs need
@@ -225,6 +226,7 @@ draws straight into the window's sprite or into screen memory.
 | `RISC3D_Close` (&5AF83) | r0 = context | |
 | `RISC3D_Sync` (&5AF84) | r0 = context, r1 = 0 wake / 1 wait | |
 | `RISC3D_Desktop2D` (&5AF86, 0.10 on) | r0 = -1 read, 0 off, 1 on, 2 on without waiting | r0 = the state, r1 -> the driver's name: the desktop's 2D on the GPU, for drivers that offer it |
+| `RISC3D_Counters` (&5AF88, 0.13 on) | r0 = 0, r1 = 0 list (r2 = event), 1 select (r2 -> r3 event numbers, up to 32; 0 stops), 2 read (r2 -> buffer, r3 = size) | list: r0 -> name, r1 -> description; read: r3 = bytes written (`struct r3d_counters`). The GPU's performance counters, for every job. Error &823D06 if the driver doesn't give them. !RISC3DStats's counters card uses them |
 | `RISC3D_Statistics` (&5AF87, 0.12 on) | r0 = 0, r1 -> buffer (word aligned), r2 = size | r2 = size needed, r3 -> the driver's name: what the driver has done (`lib/r3d_stats.h`): engines' jobs and busy time, memory, clocks, temperature, and each program's share. Error &823D05 if the driver doesn't give them. !RISC3DStats shows them |
 | `RISC3D_Describe` (&5AF85, 0.09 on) | r0 = 0, r1 -> buffer, r2 = size | r2 = size needed, r3 -> the driver's name: the driver's own lines about its GPU ("label TAB value" per line) |
 

@@ -15,6 +15,10 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.06 (27 Nov 2026): the GPU's performance counters (RISC3D_Counters,
+   RISC3D 0.13 on; V3DRender 0.45): a card with four sets (shaders,
+   textures, pixels, geometry), each event a second, and the shader
+   cores' time as a share.
    0.05 (27 Nov 2026): a new icon, from the RISC3D logo's cube with a small
    graph panel in front (art/risc3dstats_icon.py).
    0.04 (27 Nov 2026): renamed !RISC3DStats (from !GPUTop), at the owner's
@@ -30,11 +34,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdarg.h>
 #include <kernel.h>
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.05 (27 Nov 2026)"
+#define VERSION "0.06 (27 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -206,6 +211,192 @@ sample (void)
   have_prev = 1;
 }
 
+/* --- the GPU's performance counters (0.06; RISC3D_Counters) ---------- */
+
+/* Sets of events, by the driver's names (Linux's v3d_perfmon.c for V3D
+   4.2); a name the driver doesn't list is left out. */
+struct cset { const char *name, *hint; const char *events[8]; };
+static const struct cset csets[] = {
+  { "Shaders", "where the shader cores' (QPUs') time goes",
+    { "cycle-count", "QPU-total-active-clk-cycles-fragment-shading",
+      "QPU-total-active-clk-cycles-vertex-coord-shading", "QPU-total-clk-cycles-waiting-TMU",
+      "QPU-total-clk-cycles-waiting-varyings", "QPU-total-clk-cycles-waiting-scoreboard",
+      "QPU-total-idle-clk-cycles", 0 } },
+  { "Textures", "texture reads and the caches behind them",
+    { "cycle-count", "TMU-total-text-quads-access", "TMU-total-text-cache-miss",
+      "QPU-total-clk-cycles-waiting-TMU", "L2T-total-cache-hit", "L2T-total-cache-miss", 0 } },
+  { "Pixels", "fragments: depth tested, written, wasted",
+    { "FEP-valid-quads", "TLB-quads-passing-z-and-stencil-test",
+      "TLB-quads-not-passing-z-and-stencil-test", "TLB-quads-not-passing-stencil-test",
+      "TLB-quads-written-to-color-buffer", "TLB-quads-with-zero-coverage", 0 } },
+  { "Geometry", "primitives: drawn, culled, clipped",
+    { "FEP-valid-primitives-rendered-pixels", "FEP-valid-primitives-no-rendered-pixels",
+      "PTB-primitives-discarded-outside-viewport", "PTB-primitives-discarded-reversed",
+      "PTB-primitives-need-clipping", "CLE-bin-thread-active-cycles",
+      "CLE-render-thread-active-cycles", 0 } },
+};
+#define NSETS ((int) (sizeof csets / sizeof csets[0]))
+#define NQPU 8				/* V3D 4.2 on the Pi 4: 2 slices of 4 */
+
+static int my_task;
+
+/* *Set RISC3DStats$Log <file> to log clicks and counter calls */
+static void
+dlog (const char *fmt, ...)
+{
+  const char *f = getenv ("RISC3DStats$Log");
+  if (!f)
+    return;
+  FILE *o = fopen (f, "a");
+  if (!o)
+    return;
+  va_list ap;
+  va_start (ap, fmt);
+  vfprintf (o, fmt, ap);
+  va_end (ap);
+  fputc ('\n', o);
+  fclose (o);
+}
+static int cset = -1;			/* the set being counted, or -1 */
+static int have_counters = -1;		/* the driver gives them: -1 not known yet */
+static char counters_problem[120];
+static int nev;
+static unsigned ev_num[R3D_COUNTERS_MAX];
+static char ev_name[R3D_COUNTERS_MAX][64];
+static struct r3d_counters cprev, ccur;
+static int cprev_ok;
+static double ev_rate[R3D_COUNTERS_MAX];	/* a second */
+static double cycles_rate;		/* cycle-count a second, if selected */
+
+static int
+event_number (const char *name)
+{
+  for (unsigned n = 0; n < 256; n++)
+    {
+      const char *nm = 0, *desc = 0;
+      if (_swix (RISC3D_Counters, _INR (0, 2) | _OUTR (0, 1), 0, 0, n, &nm, &desc))
+	return -1;			/* past the last */
+      if (nm && !strcmp (nm, name))
+	return (int) n;
+    }
+  return -1;
+}
+
+static void
+counters_choose (int set)
+{
+  cprev_ok = 0;
+  nev = 0;
+  counters_problem[0] = 0;
+  if (set < 0)
+    {
+      if (cset >= 0)
+	_swix (RISC3D_Counters, _INR (0, 3), 0, 1, ev_num, 0);	/* stop */
+      cset = -1;
+      return;
+    }
+  for (int i = 0; i < 8 && csets[set].events[i]; i++)
+    {
+      int n = event_number (csets[set].events[i]);
+      if (n < 0)
+	continue;
+      ev_num[nev] = (unsigned) n;
+      snprintf (ev_name[nev], sizeof ev_name[nev], "%s", csets[set].events[i]);
+      nev++;
+    }
+  _kernel_oserror *e = nev ? _swix (RISC3D_Counters, _INR (0, 3), 0, 1, ev_num, nev) : 0;
+  dlog ("choose %d: %d events, %s", set, nev, e ? e->errmess : "ok");
+  if (e || !nev)
+    {
+      snprintf (counters_problem, sizeof counters_problem, "%s", e ? e->errmess : "The driver has none of this set's events.");
+      cset = -1;
+      nev = 0;
+      return;
+    }
+  cset = set;
+}
+
+static void
+counters_sample (void)
+{
+  if (have_counters < 0)
+    {
+      const char *nm = 0, *desc = 0;
+      _kernel_oserror *e = _swix (RISC3D_Counters, _INR (0, 2) | _OUTR (0, 1), 0, 0, 0, &nm, &desc);
+      have_counters = !e;
+      if (e)
+	snprintf (counters_problem, sizeof counters_problem, "%s",
+		  (e->errnum & 0xFFFFFF) == 0x823D06 ? "The 3D driver here doesn't give performance counters."
+		  : (e->errnum & 0xFFFFFF) == 0x1E6 ? "Needs RISC3D 0.13 or later." : e->errmess);
+    }
+  if (cset < 0)
+    return;
+  int size = (int) sizeof ccur;
+  if (_swix (RISC3D_Counters, _INR (0, 3) | _OUT (3), 0, 2, &ccur, size, &size))
+    return;
+  if (ccur.task != (unsigned) my_task || ccur.count != (unsigned) nev)
+    {
+      snprintf (counters_problem, sizeof counters_problem, "Another program has chosen the counters: choose a set to take them back.");
+      cset = -1;
+      nev = 0;
+      return;
+    }
+  if (cprev_ok && ccur.now_ns > cprev.now_ns)
+    {
+      double dt = (double) (ccur.now_ns - cprev.now_ns) / 1e9;
+      cycles_rate = 0;
+      for (int i = 0; i < nev; i++)
+	{
+	  ev_rate[i] = ccur.values[i] >= cprev.values[i] ? (double) (ccur.values[i] - cprev.values[i]) / dt : 0;
+	  if (!strcmp (ev_name[i], "cycle-count"))
+	    cycles_rate = ev_rate[i];
+	}
+    }
+  cprev = ccur;
+  cprev_ok = 1;
+}
+
+/* A friendlier name for an event, and whether it's QPU time (shown as a
+   share of the QPUs' time) */
+static const char *
+event_label (const char *n, int *qpu_time)
+{
+  static const struct { const char *ev, *label; int qpu; } t[] = {
+    { "cycle-count", "GPU cycles", 0 },
+    { "QPU-total-active-clk-cycles-fragment-shading", "Shading pixels", 1 },
+    { "QPU-total-active-clk-cycles-vertex-coord-shading", "Shading vertices", 1 },
+    { "QPU-total-clk-cycles-waiting-TMU", "Waiting for textures", 1 },
+    { "QPU-total-clk-cycles-waiting-varyings", "Waiting for varyings", 1 },
+    { "QPU-total-clk-cycles-waiting-scoreboard", "Waiting for the tile buffer", 1 },
+    { "QPU-total-idle-clk-cycles", "Idle", 1 },
+    { "TMU-total-text-quads-access", "Texture reads (quads)", 0 },
+    { "TMU-total-text-cache-miss", "Texture cache misses", 0 },
+    { "L2T-total-cache-hit", "L2 cache hits", 0 },
+    { "L2T-total-cache-miss", "L2 cache misses", 0 },
+    { "FEP-valid-quads", "Pixel quads in", 0 },
+    { "TLB-quads-passing-z-and-stencil-test", "Passed depth test", 0 },
+    { "TLB-quads-not-passing-z-and-stencil-test", "Failed depth test", 0 },
+    { "TLB-quads-not-passing-stencil-test", "Failed stencil test", 0 },
+    { "TLB-quads-written-to-color-buffer", "Written to colour", 0 },
+    { "TLB-quads-with-zero-coverage", "No coverage", 0 },
+    { "FEP-valid-primitives-rendered-pixels", "Primitives drawn", 0 },
+    { "FEP-valid-primitives-no-rendered-pixels", "Primitives drawing nothing", 0 },
+    { "PTB-primitives-discarded-outside-viewport", "Off screen", 0 },
+    { "PTB-primitives-discarded-reversed", "Back-facing", 0 },
+    { "PTB-primitives-need-clipping", "Clipped", 0 },
+    { "CLE-bin-thread-active-cycles", "Binning (cycles)", 0 },
+    { "CLE-render-thread-active-cycles", "Rendering (cycles)", 0 },
+  };
+  for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++)
+    if (!strcmp (t[i].ev, n))
+      {
+	*qpu_time = t[i].qpu;
+	return t[i].label;
+      }
+  *qpu_time = 0;
+  return n;
+}
+
 /* --- drawing ---------------------------------------------------------- */
 
 /* 0.02: a dark dashboard. Cards with rounded corners, the figures that
@@ -215,11 +406,19 @@ sample (void)
 #define WIN_W 1240
 static int WIN_H = 1220;
 
+static int nev_shown (void) { return nev; }
+
+static int
+counters_height (void)
+{
+  return 160 + (nev_shown () ? nev_shown () * 46 : 40);
+}
+
 static int
 content_height (void)
 {
   int rows = nshown < 2 ? 2 : nshown;
-  return 24 + 96 + 20 + 120 + 20 + 380 + 20 + 250 + 20 + 120 + rows * 50 + 24 + 24;
+  return 24 + 96 + 20 + 120 + 20 + 380 + 20 + 250 + 20 + counters_height () + 20 + 120 + rows * 50 + 24 + 24;
 }
 #define PAD 24
 
@@ -261,6 +460,7 @@ engine_rgb (int k)
 }
 
 static int ox, oy;			/* screen position of the work area's origin */
+static int chip_x0[8], chip_x1[8], chip_y0, chip_y1;	/* the counters' set buttons, work area */
 
 static void
 gcol (unsigned colour)
@@ -561,6 +761,95 @@ redraw_contents (void)
   else
     say (f_text, gx0, (gy0 + gy1) / 2, C_DIM, C_CARD, "The driver doesn't say");
 
+  /* the GPU's performance counters */
+  y -= ch + 20;
+  ch = counters_height ();
+  card (PAD, y - ch, WIN_W - PAD, y);
+  say (f_bold, PAD + 24, y - 44, C_TEXT, C_CARD, "What the GPU is doing (performance counters)");
+  {
+    int cx = PAD + 24, cy = y - 104;
+    for (int k = -1; k < NSETS; k++)
+      {
+	const char *nm = k < 0 ? "Off" : csets[k].name;
+	int w = width (f_text, nm) + 40;
+	int on = k == cset;
+	if (have_counters == 0)
+	  on = 0;
+	rrect (cx, cy - 10, cx + w, cy + 34, 20, on ? engine_rgb (0) : C_GRID);
+	say (f_text, cx + 20, cy + 2, on ? rgb (255, 255, 255) : C_TEXT, on ? engine_rgb (0) : C_GRID, nm);
+	chip_x0[k + 1] = cx, chip_x1[k + 1] = cx + w, chip_y0 = cy - 10, chip_y1 = cy + 34;
+	cx += w + 14;
+      }
+    if (cset >= 0)
+      say (f_small, cx + 10, cy + 6, C_DIM, C_CARD, csets[cset].hint);
+    int ry = cy - 62;
+    if (counters_problem[0] || have_counters == 0)
+      say (f_text, PAD + 24, ry, have_counters == 0 ? C_DIM : C_WARN, C_CARD, counters_problem);
+    else if (cset < 0)
+      say (f_text, PAD + 24, ry, C_DIM, C_CARD, "Choose a set to count it, for every program, until you choose Off or quit.");
+    int c_bar = PAD + 460, c_bar1 = PAD + 800, c_val = WIN_W - PAD - 24;
+    /* shares: QPU time as a share of all the QPU time counted (the
+       QPUs' counters run only while they're powered for work, so GPU
+       cycles aren't the base); a miss as a share of its reads; a pixel
+       quad's fate as a share of the quads in */
+    double qpu_total = 0;
+    for (int i = 0; i < nev; i++)
+      {
+	int q = 0;
+	event_label (ev_name[i], &q);
+	if (q)
+	  qpu_total += ev_rate[i];
+      }
+    double tmu_reads = 0, l2_all = 0, quads_in = 0;
+    for (int i = 0; i < nev; i++)
+      {
+	if (!strcmp (ev_name[i], "TMU-total-text-quads-access"))
+	  tmu_reads = ev_rate[i];
+	if (!strncmp (ev_name[i], "L2T-total-cache-", 16))
+	  l2_all += ev_rate[i];
+	if (!strcmp (ev_name[i], "FEP-valid-quads"))
+	  quads_in = ev_rate[i];
+      }
+    for (int i = 0; i < nev; i++, ry -= 46)
+      {
+	int qpu = 0;
+	const char *lab = event_label (ev_name[i], &qpu);
+	say (f_text, PAD + 24, ry, C_TEXT, C_CARD, lab);
+	double v = ev_rate[i], pct = -1;
+	const char *of = "";
+	if (qpu && qpu_total > 0 && cset == 0)
+	  pct = v * 100.0 / qpu_total, of = "of shader time";
+	else if (!strcmp (ev_name[i], "TMU-total-text-cache-miss") && tmu_reads > 0)
+	  pct = v * 100.0 / tmu_reads, of = "of texture reads";
+	else if (!strncmp (ev_name[i], "L2T-total-cache-", 16) && l2_all > 0)
+	  pct = v * 100.0 / l2_all, of = "of L2 reads";
+	else if (!strncmp (ev_name[i], "TLB-", 4) && quads_in > 0)
+	  pct = v * 100.0 / quads_in, of = "of quads in";
+	char vb[64], rate[32];
+	if (v >= 1e9)
+	  snprintf (rate, sizeof rate, "%.2f G", v / 1e9);
+	else if (v >= 1e6)
+	  snprintf (rate, sizeof rate, "%.1f M", v / 1e6);
+	else if (v >= 1e3)
+	  snprintf (rate, sizeof rate, "%.1f K", v / 1e3);
+	else
+	  snprintf (rate, sizeof rate, "%.0f", v);
+	if (pct >= 0)
+	  {
+	    if (pct > 100)
+	      pct = 100;
+	    rrect (c_bar, ry - 2, c_bar1, ry + 22, 10, C_GRID);
+	    int bx = c_bar + (int) ((c_bar1 - c_bar) * pct / 100);
+	    if (bx > c_bar + 20)
+	      rrect (c_bar, ry - 2, bx, ry + 22, 10, !strcmp (lab, "Idle") ? C_DIM : engine_rgb (1));
+	    snprintf (vb, sizeof vb, "%.0f%% %s", pct, of);
+	  }
+	else
+	  snprintf (vb, sizeof vb, "%s a second", rate);
+	say_right (f_text, c_val, ry, C_TEXT, C_CARD, vb);
+      }
+  }
+
   /* programs */
   y -= ch + 20;
   ch = y + WIN_H - 24;			/* to the foot of the window */
@@ -619,7 +908,7 @@ create_window (void)
   col[0] = 7, col[1] = 2, col[2] = 7, col[3] = 7, col[4] = 3, col[5] = 1, col[6] = 12, col[7] = 0;
   blk[10] = 0, blk[11] = -WIN_H, blk[12] = WIN_W, blk[13] = 0;
   blk[14] = 0x119;				/* title: text, centred, indirected */
-  blk[15] = 0;
+  blk[15] = 3 << 12;			/* (0.06) clicks: the counters' buttons */
   blk[16] = 1;
   blk[17] = 0;
   blk[18] = (int) title, blk[19] = -1, blk[20] = (int) sizeof title;
@@ -772,8 +1061,10 @@ main (void)
   int task = 0;
   if (_swix (Wimp_Initialise, _INR (0, 3) | _OUT (1), 380, 0x4B534154, "RISC3D Stats", msgs, &task))
     return 1;
+  my_task = task;
   fonts_find ();
   sample ();
+  counters_sample ();
   WIN_H = content_height ();
   win = create_window ();
   if (win < 0)
@@ -800,6 +1091,7 @@ main (void)
 	    char old[64];
 	    snprintf (old, sizeof old, "%s", title);
 	    sample ();
+	    counters_sample ();
 	    snprintf (title, sizeof title, "RISC3D Stats%s%s", driver_name[0] ? " - " : "", driver_name);
 	    if (strcmp (old, title))
 	      {
@@ -814,6 +1106,25 @@ main (void)
 	  break;
 	case 2:
 	  _swix (Wimp_OpenWindow, _IN (1), b);
+	  break;
+	case 6:				/* a click: the counters' set buttons */
+	  dlog ("click %d,%d buttons %d window %d (ours %d) counters %d", b[0], b[1], b[2], b[3], win, have_counters);
+	  if (b[3] == win && have_counters > 0)
+	    {
+	      int st[9] = { win };
+	      _swix (Wimp_GetWindowState, _IN (1), st);
+	      int wx = b[0] - (st[1] - st[5]), wy = b[1] - (st[4] - st[6]);
+	      dlog ("  work area %d,%d; chips y %d..%d, x %d..%d", wx, wy, chip_y0, chip_y1, chip_x0[0], chip_x1[NSETS]);
+	      if (wy >= chip_y0 && wy <= chip_y1)
+		for (int k = 0; k <= NSETS; k++)
+		  if (wx >= chip_x0[k] && wx <= chip_x1[k])
+		    {
+		      counters_choose (k - 1);
+		      fit_height ();
+		      refresh ();
+		      break;
+		    }
+	    }
 	  break;
 	case 3:				/* close: quit */
 	  fonts_lose ();

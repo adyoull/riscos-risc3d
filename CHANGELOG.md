@@ -1,5 +1,29 @@
 # Changelog
 
+## Release 0.30 (27 Nov 2026): !RISC3D 0.13-1, the GPU's performance counters
+
+- **RISC3D module 0.13: `RISC3D_Counters` (&5AF88)** and driver reason 7 (flags bit 6).
+  - r0 = 0, then r1 = 0 list / 1 select / 2 read, with r2 and r3 passed to the driver and r0-r3 passed back. Error &823D06.
+  - `struct r3d_counters` (400 bytes) is in `lib/r3d_stats.h`. Info r0 = 13, and !Boot, !Run and !RISC3DStats's !Run RMEnsure 0.13.
+- **V3DRender 0.45** (md5 5ed336e730868bc17982a7a2199a9626):
+  - It answers reason 7 with V3D 4.2's 87 events (Linux's names).
+  - There's one selection for everyone; the read gives the selecting task, and counting stops when that task ends.
+  - It keeps 64-bit totals across the 32-bit counters' wraps.
+- **!RISC3DStats 0.06: a performance counters card,** with Off / Shaders / Textures / Pixels / Geometry buttons (the work area takes clicks now). It shows each event a second, with shares:
+  - the QPUs' time as a share of all QPU time counted. The QPU counters run only while the QPUs are working, so GPU cycles aren't a fair base: 8.7 M fragment-shading cycles came against 1.6 G GPU cycles in 3.2 s;
+  - texture misses of texture reads;
+  - L2 hits and misses of L2 reads;
+  - pixel quads' fates of the quads in.
+
+  If another program takes the counters, it says so. `*Set RISC3DStats$Log <file>` logs clicks and selections.
+- **Tested on the owner's Pi 4** with YSFlight running. RISC3D 0.13 and V3DRender 0.45 were RMLoaded from `$.Test.RISC3DStats`.
+  - Shaders: pixels 46%, vertices 1%, idle 53% of shader time, GPU cycles 507 M a second.
+  - Textures: 2.9 M quads a second, 7% misses, L2 12% hits and 88% misses.
+  - `*V3DRender counters` agreed.
+  - Pictures: `docs/images/risc3dstats-counters-*.png`.
+  - The Pi was put back to V3DRender 0.43 from `!RISC3D.GPU` afterwards. Two RISC3D Stats windows were left open when the machine went to 0 A.D.'s session; a queued TestAgent request closes them when it's free.
+- **Unchanged:** !RISC3DSetup 1.12 (byte-identical), Linux3D 0.06, DAClamp and client 0.13.
+
 ## Release 0.29 (27 Nov 2026): !RISC3D 0.12-4, !RISC3DStats's icon from the RISC3D logo
 
 - **!RISC3DStats 0.05: a new icon,** at the owner's request ("based on the RISC3D logo").

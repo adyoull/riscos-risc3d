@@ -97,7 +97,7 @@ your finalisation.
 | r1 | your entry point (section 4) |
 | r2 | the value for r12 when it's called (your private word, or 0) |
 | r3 | → your name, shown by `*RISC3D` (up to 47 characters) |
-| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on); bit 5 = you give statistics (reason 6, RISC3D 0.12 on) |
+| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on); bit 5 = you give statistics (reason 6, RISC3D 0.12 on); bit 6 = you give performance counters (reason 7, RISC3D 0.13 on) |
 | r5 | DRM device: your ioctl SWI's number |
 | r6 | DRM device: → the name of Mesa's driver for your GPU ("v3d", "etnaviv", ...) |
 
@@ -185,6 +185,14 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     - Leave out what you don't know and clear its flag.
     - Don't wait for the GPU or claim memory: you're called from a SWI, perhaps twice a second.
   - **Programs reach it** through `RISC3D_Statistics` (&5AF87): r0 = 0, r1 → buffer, r2 = size → r2 = size needed, r3 → your name. Error &823D05 if the driver in use doesn't offer it.
+- **Performance counters (reason 7):** only if you registered with flags bit 6. They're for !RISC3DStats's counters card, and for anyone profiling.
+  - **r1 = 0, list:** r2 = an event number → r0 → its name, r1 → its description (static). Give an error past the last event.
+  - **r1 = 1, select:** r2 → r3 event numbers (up to 32; 0 stops).
+    - One selection for everyone: the last select wins.
+    - Count for every job until the next select, or until the selecting task ends (Service_WimpCloseDown, r0 = 0).
+  - **r1 = 2, read:** r2 → buffer, r3 = its size → r3 = the bytes written. The block is `struct r3d_counters` (`lib/r3d_stats.h`): the count, the events, the selecting task, `now_ns`, and 64-bit totals since the select.
+  - **Programs reach it** through `RISC3D_Counters` (&5AF88), r0 = 0 and r1-r3 as above. Error &823D06 if the driver doesn't offer it.
+  - V3DRender 0.45 gives V3D 4.2's 87 events, named as in Linux's `v3d_perfmon.c`.
 - **Hardware:** only if you registered with flags bit 3. Write what you know
   about the GPU itself as lines of `label` TAB `value`, each ended by a
   line feed, then a 0. For example: `GPU` TAB `V3D 4.2, revision 14`,

@@ -81,4 +81,34 @@ struct r3d_stats
   struct r3d_client client[];		/* nclients */
 };
 
+/* RISC3D_Counters (RISC3D 0.13 on): the GPU's performance counters,
+   counted for every job, whoever runs it.
+
+   SWI RISC3D_Counters (&5AF88)
+     r0 = flags (0)
+     r1 = 0 list:   r2 = an event number -> r0 -> its name, r1 -> its
+                    description (static). An error past the last event,
+                    so a caller can count them.
+     r1 = 1 select: r2 -> r3 words, event numbers (r3 <= 32; 0 stops).
+                    One selection for everyone: the last select wins.
+                    Counting stops when the selecting task ends.
+     r1 = 2 read:   r2 -> buffer, r3 = its size -> r3 = the size written:
+                    struct r3d_counters.
+     Error &823D06 if the driver doesn't give counters (flags bit 6).
+
+   A driver's entry, reason 7 (drivers registered with flags bit 6):
+     r0 = 7 and r1-r3 as above; RISC3D passes r0-r3 back. */
+
+#define RISC3D_Counters		0x5AF88
+#define R3D_COUNTERS_MAX	32
+
+struct r3d_counters			/* 400 bytes */
+{
+  uint32_t count;			/* events selected */
+  uint32_t events[R3D_COUNTERS_MAX];
+  uint32_t task;			/* the selecting task, 0 if none */
+  uint64_t now_ns;			/* the driver's clock */
+  uint64_t values[R3D_COUNTERS_MAX];	/* since the select */
+};
+
 #endif

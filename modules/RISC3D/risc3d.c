@@ -95,6 +95,15 @@
      r0 = 6 statistics     r1 -> buffer (zeroed by RISC3D), r2 = its size
 			      -> r2 = the size needed: struct r3d_stats
 			      (lib/r3d_stats.h), as much as fits.
+   Bit 6 (0.13 on) = the driver gives performance counters (reason 7),
+   for RISC3D_Counters: r0 = 7, r1 = 0 list / 1 select / 2 read, r2, r3
+   as RISC3D_Counters (lib/r3d_stats.h); r0-r3 are passed back.
+   RISC3D_Counters (0.13 on) r0 = flags (0), r1 = 0 list (r2 = event ->
+			 r0 -> name, r1 -> description), 1 select (r2 ->
+			 r3 event numbers, up to 32; 0 stops), 2 read (r2 ->
+			 buffer, r3 = size -> r3 = written: struct
+			 r3d_counters). Error &823D06 if the driver doesn't
+			 give them (flags bit 6). !RISC3DStats's counters.
    RISC3D_Statistics (0.12 on) r0 = flags (0), r1 -> buffer (word
 			 aligned), r2 = its size -> r2 = the size needed,
 			 r3 -> the driver's name. What the best driver has
@@ -159,6 +168,7 @@ ERROR_BLOCK (err_handle, 0x823D02, "Not a RISC3D context");
 ERROR_BLOCK (err_noshare, 0x823D03, "This 3D driver can't share objects between contexts");
 ERROR_BLOCK (err_no2d, 0x823D04, "This 3D driver doesn't do the desktop's 2D on the GPU");
 ERROR_BLOCK (err_nostats, 0x823D05, "This 3D driver doesn't give statistics");
+ERROR_BLOCK (err_nocounters, 0x823D06, "This 3D driver doesn't give performance counters");
 
 static unsigned
 this_task (void)
@@ -366,7 +376,7 @@ mod_swi (unsigned number, regs *r)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
 	  c += ctx[i].used;
-	r->r[0] = 12;
+	r->r[0] = 13;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -401,7 +411,7 @@ mod_swi (unsigned number, regs *r)
 		memset (drv[i].name, 0, sizeof drv[i].name);
 		memcpy (drv[i].name, s, l);
 		drv[i].r12 = r->r[2];
-		drv[i].flags = r->r[4] & 63;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5) */
+		drv[i].flags = r->r[4] & 127;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6) */
 		drv[i].ioctl = drv[i].flags & 1 ? r->r[5] : 0;
 		drv[i].drm_name = drv[i].flags & 1 ? r->r[6] : 0;
 		drv[i].entry = r->r[1];
@@ -544,6 +554,23 @@ mod_swi (unsigned number, regs *r)
 	  return e;
 	r->r[2] = q.r[2];
 	r->r[3] = (unsigned) drv[b].name;
+	return 0;
+      }
+    case 8:				/* (0.13) Counters */
+      {
+	look_now ();
+	int b = best_driver ();
+	if (r->r[0] || r->r[1] > 2)
+	  return ERR (err_swi);
+	if (b < 0)
+	  return ERR (err_nodriver);
+	if (!(drv[b].flags & 64))
+	  return ERR (err_nocounters);
+	regs q = {{ 7, r->r[1], r->r[2], r->r[3] }};
+	oserror *e = call_driver (drv[b].entry, drv[b].r12, &q);
+	if (e)
+	  return e;
+	r->r[0] = q.r[0], r->r[1] = q.r[1], r->r[2] = q.r[2], r->r[3] = q.r[3];
 	return 0;
       }
     }

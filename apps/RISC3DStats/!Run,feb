@@ -7,6 +7,6 @@ RMEnsure SharedUnixLibrary 1.16 Error !RISC3DStats needs SharedUnixLibrary 1.16 
 RMEnsure ARMEABISupport 0 IfThere System:Modules.ARMEABISupport Then RMLoad System:Modules.ARMEABISupport
 RMEnsure ARMEABISupport 0 Error !RISC3DStats needs the ARMEABISupport module. Install it with PackMan.
 | (RISC3D 0.12 on gives the statistics)
-RMEnsure RISC3D 0.12 IfThere <RISC3D$Dir>.RISC3D Then RMLoad <RISC3D$Dir>.RISC3D
+RMEnsure RISC3D 0.13 IfThere <RISC3D$Dir>.RISC3D Then RMLoad <RISC3D$Dir>.RISC3D
 WimpSlot -min 6144k -max 6144k
 Run <RISC3DStats$Dir>.!RunImage %*0

@@ -7,12 +7,12 @@ above it, 3D drivers below it. Programs use Mesa as they do now; where a
 driver is registered the drawing is done by the machine's GPU driver, and
 where none is, Mesa draws in software as before.
 
-**Release 0.25, 26 November 2026** (0.11 moved to the allocated numbers;
+**Release 0.26, 27 November 2026** (0.11 moved to the allocated numbers;
 0.12 added contexts that share objects, for WebKit; 0.13 to 0.16 added
 Configure's RISC3D window; 0.17 shows what the GPU supports on native
 RISC OS; 0.18 fixed the page where ARMEABISupport wasn't loaded; 0.19 turns
 the desktop's 2D on and off from Configure,
-and has V3DRender 0.39, which can put a 3D window on the screen by the GPU,
+and has V3DRender 0.43, which can put a 3D window on the screen by the GPU,
 scaled if need be, and whose buffer area grows to 1 GB as programs need it,
 and takes nothing at start-up; 0.21 keeps a program's contexts when it
 runs a *command; 0.22 shows the driver's version in Configure and drops

@@ -1,5 +1,16 @@
 # Changelog
 
+## Release 0.26 (27 Nov 2026): !RISC3D 0.12-1
+
+- **V3DRender 0.43** (md5 12213949297376d92878baa4d317ccb9):
+  - **The second 128 MB piece is made at first use** (256 MB of address space, as 0.38). Pieces down to 16 MB are tried when 128 MB won't fit, and `*V3DRender` says when RISC OS gives no more.
+  - **Fixes 0 A.D. at full screen:** 1.4-1.7 fps, now 31-32 on the owner's Pi.
+  - **From 0.40-0.42:** import promises, `*V3DRender scale draw|compute`, `presents`, and the ARM clock and temperature. 0.40 itself was withdrawn.
+- **RISC3D module 0.12:** RISC3D_Statistics and driver reason 6 (below).
+- **Not in the zip yet:** !GPUTop, until V3DRender answers reason 6.
+- **Unchanged:** !RISC3DSetup 1.12 (byte-identical to 0.11-5's), Linux3D 0.06, DAClamp and client 0.13.
+- **ROL** staged 0.11.0.5-1 in riscos-harddisc 1.0.0081-1 and built images 1.0.0092 with it. Their DFAR/DFSR fix for David Sharp is in NativeSupport 0.50.
+
 ## Unreleased: !GPUTop and RISC3D_Statistics, 27 Nov 2026
 
 The owner asked for a GPU monitor like gputop (github.com/rib/gputop). This is stage 1: what the driver can already count, shown live. Stage 2, the GPU's hardware counters, waits for V3DRender.

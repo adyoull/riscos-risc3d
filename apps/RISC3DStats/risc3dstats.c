@@ -15,6 +15,8 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.08 (28 Nov 2026): the graphs' scale labels kept inside their boxes
+   ("64 MB" was over the Memory box's border).
    0.07 (28 Nov 2026): drawn as RISC OS draws its own windows, at the
    owner's request ("less AI"): the Wimp's grey and desktop font, grooved
    boxes titled in the border, plain line graphs, the Wimp's radio
@@ -44,7 +46,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.07 (28 Nov 2026)"
+#define VERSION "0.08 (28 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -697,7 +699,7 @@ redraw_contents (void)
   y -= h + 24;
   h = 330;
   box (x0, y - h, x1, y, "Engines (last 75 seconds)");
-  int gx0 = x0 + 100, gx1 = x1 - 24, gy1 = y - 66, gy0 = y - h + 70;
+  int gx0 = x0 + 140, gx1 = x1 - 24, gy1 = y - 74, gy0 = y - h + 70;	/* (0.08) room for the labels inside the box */
   graph_frame (gx0, gy0, gx1, gy1, 4, pct_label);
   for (int k = nengines - 1; k >= 0; k--)
     line_graph (busy[k], 100, gx0, gy0, gx1, gy1, engine_rgb (k));
@@ -727,7 +729,7 @@ redraw_contents (void)
       if (limit > 0 && mem_top > limit)
 	mem_top = limit;
       box (x0, y - h, x1, y, "Memory");
-      gy1 = y - 66, gy0 = y - h + 24;
+      gy1 = y - 74, gy0 = y - h + 34;
       graph_frame (gx0, gy0, gx1, gy1, 4, mem_label);
       line_graph (mem_mb, mem_top, gx0, gy0, gx1, gy1, C_RED);
     }

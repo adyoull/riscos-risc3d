@@ -1,4 +1,4 @@
-!RISC3DStats 0.06 (27 Nov 2026)
+!RISC3DStats 0.07 (28 Nov 2026)
 
 Shows what your 3D driver's GPU is doing, twice a second:
 
@@ -19,6 +19,9 @@ Shows what your 3D driver's GPU is doing, twice a second:
 It needs RISC3D 0.13 or later (!RISC3D in !Boot.Resources), and a 3D
 driver that gives statistics: V3DRender, on a Raspberry Pi 4, 400 or
 CM4. Close the window to quit.
+
+*Set RISC3DStats$Counters Shaders (or Textures, Pixels, Geometry)
+before starting it counts that set at once.
 
 Part of RISC3D: github.com/adyoull/riscos-risc3d
 Copyright (c) 2026 Andrew Youll. MIT licence.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Release 0.32 (28 Nov 2026): !RISC3D 0.13-3, !RISC3DStats's labels inside their boxes
+
+- **!RISC3DStats 0.08:** the graphs' scale labels sit inside their boxes. "64 MB" was over the Memory box's border (the owner's report).
+- **!RISC3DStats 0.09:** the Engines key is spread across its box in fixed slots, so it stays inside the border ("cache 1%" ran over it) and doesn't shift as the figures change. Found when checking 0.08 on the owner's Pi.
+- **Checked on the owner's Pi** in demo mode (`RISC3DStats$Demo`), which loads no module (`docs/images/risc3dstats-0.09-pi4.png`).
+- **Unchanged:** RISC3D 0.13, V3DRender 0.45 and !RISC3DSetup 1.12. 0.13-2 (release 0.31) wasn't published: use 0.13-3.
+- **Testing lesson:** an earlier scripted check reloaded the RISC3D module while Strada was using the GPU, and WebKit stopped. Tests now check for programs using the GPU, and look at the screen, before loading any driver module.
+
 ## Release 0.31 (28 Nov 2026): !RISC3D 0.13-2, !RISC3DStats looks like RISC OS
 
 - **!RISC3DStats 0.07,** at the owner's request ("look less AI"). It's drawn as RISC OS draws its own windows, in place of the dark dashboard:

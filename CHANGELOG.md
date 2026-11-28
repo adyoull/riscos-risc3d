@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## Release 0.34 (28 Nov 2026): !RISC3D 0.13-5: V3DRender 0.47, client 0.13-4
 
+- **V3DRender 0.47** (md5 a7670c5f…): its INTERFACE notes give the QPU counters' ceiling as 2 × cycle-count; new measuring tools (a test-only triangle grid for `*V3DRender scale draw`, kit modes `V3DJob quads` and `csd` with no-ops). No interface change. Only V3DRender and its Licences line differ from 0.13-4.
 - **Client library 0.13-4:** `r3d_hud_software (on)`, at riscos-mesa's request. Their Pi run found the panel naming V3DRender at 0% for a program they'd put in software (`LIBGL_ALWAYS_SOFTWARE`); EGL now tells the panel, and it says "Drawn in software". `test/hud/hudtest.c` 27 checks.
 - **riscos-mesa 20.3.5-26test1 calls the panel** in EGL's swap, on the GPU (copied with `pipe->blit`) and in software (drawn, with what was under it put back after). Checked on the owner's Pi: 58 frames a second with and without it.
 

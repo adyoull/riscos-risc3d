@@ -9,7 +9,8 @@ where none is, Mesa draws in software as before.
 
 **Release 0.33, 28 November 2026.** New in 0.27 to 0.33: **!RISC3DStats**, a live
 monitor of what the GPU is doing, with its performance counters, a Stats
-button in Configure's RISC3D page that opens it, and V3DRender 0.46. Earlier releases
+button in Configure's RISC3D page that opens it, a stats panel drawn into
+games' own frames ([docs/HUD.md](docs/HUD.md)), and V3DRender 0.46. Earlier releases
 added: Configure's RISC3D page (0.13 to 0.18), switching the desktop's 2D
 on and off there (0.19), the GPU copying 3D frames into windows, scaled if
 need be (0.20 to 0.23), a buffer area that grows to 1 GB as programs need

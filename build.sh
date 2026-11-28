@@ -47,7 +47,12 @@ done
 
 AC="-O2 -mfpu=vfpv3 -mfloat-abi=hard -Wall -Wextra -Werror"
 ${T}gcc $AC $I -c -o out/obj/r3d_gl.o lib/r3d_gl.c
-rm -f out/libRISC3D.a; ${T}ar rcs out/libRISC3D.a out/obj/r3d_gl.o
+# (release 0.33 on) the stats panel drawn into programs' frames (lib/r3d_hud.h)
+${T}gcc $AC $I -c -o out/obj/r3d_hud.o lib/r3d_hud.c
+rm -f out/libRISC3D.a; ${T}ar rcs out/libRISC3D.a out/obj/r3d_gl.o out/obj/r3d_hud.o
+${T}gcc $AC $I -static -o out/obj/hudrun.elf demo/hud/hudrun.c out/libRISC3D.a -lm
+${T}strip out/obj/hudrun.elf
+"${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/hudrun.elf "out/hudrun,ff8" >/dev/null
 ${T}gcc $AC $I -Idemo/test -static -o out/obj/r3dtest.elf demo/test/r3dtest.c out/libRISC3D.a -lm
 ${T}strip out/obj/r3dtest.elf
 "${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/r3dtest.elf "out/r3dtest,ff8" >/dev/null
@@ -90,6 +95,9 @@ gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/estest-host demo/es/estest.c lib/
 gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/gl3test-host demo/gl3/gl3test.c lib/r3d_gl.c -lm -lpthread
 gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/targettest-host demo/target/targettest.c lib/r3d_gl.c -lm -lpthread
 gcc -O2 -Wall -Wextra -DR3D_HOST -Itest/host $I -o out/sharetest-host demo/share/sharetest.c lib/r3d_gl.c -lm -lpthread
+# the stats panel (lib/r3d_hud.c), with a fake clock, key and statistics
+gcc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Ilib -o out/hudtest-host test/hud/hudtest.c lib/r3d_hud.c
+./out/hudtest-host
 # the direct builds: Linux's libGL and libEGL, linked through stand-ins
 # with their names (no -dev packages, nor 64-bit ARM libraries, needed)
 direct () {				# compiler, output
@@ -230,6 +238,7 @@ kit out/RISC3DTest-38.zip RISC3DTest "out/kit38/!ReadMe,fff" kit/Share,feb kit/T
 # the client release for riscos-mesa (kept if made)
 tools/mkclient.sh 0.12
 tools/mkclient.sh 0.13
+tools/mkclient.sh 0.13-2
 
 # Configure's plug-in, !RISC3DSetup (release 0.13 on)
 # (1.12 on) linked with crossdev 1.14's UnixLib (5.0.3.12)

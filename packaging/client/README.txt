@@ -1,4 +1,4 @@
-RISC3D client library 0.13-2 (28 November 2026), for riscos-mesa's EGL
+RISC3D client library 0.13-3 (28 November 2026), for riscos-mesa's EGL
 =======================================================================
 
 RISC3D's front end for RISC OS programs: the GL functions as commands for
@@ -20,6 +20,10 @@ MIT licence (LICENSE); the panel's font: third/dejavu/LICENSE.
   libRISC3D.a        built with riscos-crossdev 1.14's GCC 10:
                      -O2 -mfpu=vfpv3 -mfloat-abi=hard (not PIC);
                      r3d_gl.o and r3d_hud.o
+
+New in 0.13-3: with a clock that counts centiseconds (UnixLib before
+5.0.3.13), the panel shows average frame times, as each frame measures 0,
+10 or 20 ms. 0.13-2 showed a steady 60 fps as amber.
 
 New in 0.13-2: the stats panel (lib/r3d_hud.h), like Reel's stats on the
 picture. The user turns it on with *Set RISC3D$HUD on (or a corner:

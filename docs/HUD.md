@@ -17,6 +17,8 @@ The GPU lines need RISC3D 0.12 or later and a driver that gives statistics (V3DR
 
 ## Turning it on
 
+In **Configure's RISC3D page** (1.13 on): tick *Show the stats panel in games*, choose a corner, and click Set. That's kept for the next start, and applies to programs started afterwards. Or by hand:
+
 | | |
 |---|---|
 | `*Set RISC3D$HUD on` | shown from the start, top left |

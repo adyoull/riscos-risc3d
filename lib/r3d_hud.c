@@ -108,6 +108,8 @@ static struct
   uint64_t t0;				/* this half-second's start */
   unsigned frames;			/* frame intervals in it */
   uint64_t sum_ns, max_ns;
+  int fine;				/* a frame time that isn't whole centiseconds */
+  int coarse;				/* the clock counts centiseconds: show averages */
   float hist[HIST];			/* each half-second's longest frame, ms */
   int nhist;
   /* the figures shown */
@@ -256,7 +258,9 @@ redraw (void)
   text (0, line, H.have_stats ? H.driver : "Drawn in software", TITLE);
   text (COLS - 6, line++, "RISC3D", LABEL);
 
-  if (H.fps > 0)
+  if (H.fps > 0 && H.coarse)
+    snprintf (b, sizeof b, "%5.1f  %5.1f ms", H.fps, H.avg_ms);
+  else if (H.fps > 0)
     snprintf (b, sizeof b, "%5.1f  %5.1f ms  max %.0f", H.fps, H.avg_ms, H.max_ms);
   else
     snprintf (b, sizeof b, "  -");
@@ -290,7 +294,7 @@ redraw (void)
       row (line++, "Clock", b[0] ? b : "  -");
     }
 
-  text (0, line++, "Frame time, last 48 s", LABEL);
+  text (0, line++, H.coarse ? "Frame time (average), last 48 s" : "Frame time, last 48 s", LABEL);
 
   /* the graph: each half-second's longest frame, 0-50 ms */
   int gy1 = PAD + line * R3D_HUD_FH + 4 + GRAPH_H, gy0 = gy1 - GRAPH_H;
@@ -423,6 +427,8 @@ r3d_hud_frame (void)
       uint64_t d = now - H.last;
       H.frames++;
       H.sum_ns += d;
+      if (d % 10000000u)
+	H.fine = 1;
       if (d > H.max_ns)
 	H.max_ns = d;
     }
@@ -435,11 +441,16 @@ r3d_hud_frame (void)
 	  H.fps = H.frames * 1e9 / (double) (now - H.t0);
 	  H.avg_ms = H.sum_ns / 1e6 / H.frames;
 	  H.max_ms = H.max_ns / 1e6;
+	  /* a clock in centiseconds (UnixLib's before 5.0.3.13) makes each
+	     frame 0, 10 or 20 ms: then the longest frame means little, and
+	     the graph shows the half-second's average */
+	  H.coarse = !H.fine && H.frames >= 4;
+	  H.fine = 0;
 	  if (H.nhist == HIST)
 	    memmove (H.hist, H.hist + 1, (HIST - 1) * sizeof H.hist[0]);
 	  else
 	    H.nhist++;
-	  H.hist[H.nhist - 1] = (float) H.max_ms;
+	  H.hist[H.nhist - 1] = (float) (H.coarse ? H.avg_ms : H.max_ms);
 	}
       else if (H.t0)
 	{

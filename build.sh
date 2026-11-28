@@ -239,6 +239,7 @@ kit out/RISC3DTest-38.zip RISC3DTest "out/kit38/!ReadMe,fff" kit/Share,feb kit/T
 tools/mkclient.sh 0.12
 tools/mkclient.sh 0.13
 tools/mkclient.sh 0.13-2
+tools/mkclient.sh 0.13-3
 
 # Configure's plug-in, !RISC3DSetup (release 0.13 on)
 # (1.12 on) linked with crossdev 1.14's UnixLib (5.0.3.12)

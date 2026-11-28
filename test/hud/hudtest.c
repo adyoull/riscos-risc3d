@@ -167,6 +167,16 @@ main (void)
   r3d_hud_draw (tiny, 60, 50, 60 * 4, R3D_HUD_RGBX, 0);
   CHECK (1, "tiny frame");
 
+  /* a centisecond clock: averages, so 60 fps stays green */
+  var = "on"; stats_on = 1; r3d_hud_source (&s);
+  for (int i = 0; i < 300; i++)
+    {
+      t_ns += (i % 3 == 2) ? 20000000u : 10000000u;	/* 10, 10, 20 ms ... */
+      t_ns = t_ns / 10000000u * 10000000u;
+      r3d_hud_frame ();
+    }
+  ppm ("out/hud-coarse.ppm");
+  CHECK (1, "coarse clock");
   printf ("hudtest: %d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

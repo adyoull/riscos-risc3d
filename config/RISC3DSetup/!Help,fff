@@ -32,6 +32,13 @@ context open, else at the next start.
 Set leaves the window open, showing the result. Refresh looks again;
 Close closes the window. *RISC3D at the command line gives the same.
 
+Show the stats panel in games, ticked and Set, has games drawing through
+RISC3D show a panel of figures (frames a second, frame time, how busy the
+GPU is, memory, clock, temperature) in the corner you choose, from the
+start. Unticked, Ctrl+Shift+H still shows and hides it in any game. It's
+kept in Choices:RISC3D.Settings (*Set RISC3D$HUD on) and applies to
+programs started afterwards.
+
 Stats opens RISC3D Stats, which shows what the GPU is doing as it
 happens. It's shaded until the Filer has seen !RISC3DStats (it comes with
 RISC3D): open the folder it's in, then click Refresh.

@@ -10,7 +10,8 @@
    Mesa's own driver inside each program, so there it says that.
 
    1.13: a Stats button, which opens !RISC3DStats (shaded when the Filer
-   hasn't seen it).
+   hasn't seen it); and the stats panel in games (RISC3D$HUD): a tick
+   box and its corner, kept in Choices:RISC3D.Settings.
    1.12: built with riscos-crossdev 1.14 (UnixLib 5.0.3.12 inside).
    1.11: relinked with riscos-unixlib 5.0.3.12 (word-aligned .data).
    1.10: relinked with riscos-unixlib 5.0.3.11; no source change.
@@ -62,6 +63,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <kernel.h>
 #include <swis.h>
 #include "r3d_gl.h"
@@ -120,9 +122,25 @@ typedef struct
 
 #define ICONS 96
 static icon icons[ICONS];
-static int nicons, i_refresh, i_cancel, i_set, i_load, i_2d = -1, i_stats = -1;
+static int nicons, i_refresh, i_cancel, i_set, i_load, i_2d = -1, i_stats = -1, i_hud = -1, i_corner[4] = { -1, -1, -1, -1 };
 static int want_on;			/* the choice shown */
 static int want_2d;			/* (1.07) desktop 2D on the GPU, as shown */
+static int want_hud, want_corner;	/* (1.13) the stats panel in games (RISC3D$HUD), and its corner */
+static const char *const corner_name[4] = { "top-left", "top-right", "bottom-left", "bottom-right" };
+
+/* (1.13) RISC3D$HUD now: shown from the start (1) and its corner, or not */
+static void
+read_hud (int *on, int *corner)
+{
+  const char *v = getenv ("RISC3D$HUD");
+  *on = 0, *corner = 0;
+  if (!v || !*v || !strcasecmp (v, "off") || !strcmp (v, "0") || !strcasecmp (v, "no"))
+    return;
+  *on = 1;
+  for (int k = 1; k < 4; k++)
+    if (!strcasecmp (v, corner_name[k]))
+      *corner = k;
+}
 static int win = -1, win_h;
 static int font = -1;			/* the headline's, or -1: the desktop font */
 static char title[] = "RISC3D";
@@ -227,6 +245,8 @@ static const char
   h_hw[] = "What the 3D driver says about the GPU itself.",
   h_version[] = "The version of the RISC3D module.",
   h_2d[] = "Click to tick or untick. Ticked: the 3D driver does the desktop's window moves, scrolls and plain fills on the GPU. Not ticked: the CPU does them, as usual. Then click Set. (Off unless you turn it on.)",
+  h_hud[] = "Click to tick or untick, then click Set. Ticked: games drawing through RISC3D show a panel of figures (frames a second, frame time, how busy the GPU is, memory, clock, temperature) in a corner of their picture, from the start. Not ticked: it's hidden until you press Ctrl+Shift+H, which shows and hides it in any game. It takes effect for programs started afterwards.",
+  h_corner[] = "Which corner of the game's picture the stats panel goes in. Then click Set.",
   h_load[] = "Click to tick or untick. Ticked: RISC3D loads a 3D driver, so programs can draw on the GPU. Not ticked: no driver is loaded and programs draw in software, as without RISC3D. Then click Set.";
 
 static void
@@ -262,6 +282,22 @@ build (void)
       i_2d = option_at (LABEL_X, VALUE_R, y, want_2d, "Draw the desktop's copies and fills on the GPU (2D)", h_2d);
       y -= ROW;
     }
+  /* (1.13) the stats panel in games (lib/r3d_hud: RISC3D$HUD) */
+  i_hud = option_at (LABEL_X, VALUE_R, y, want_hud, "Show the stats panel in games (Ctrl+Shift+H shows and hides it)", h_hud);
+  y -= ROW;
+  {
+    static const char *const lab[4] = { "Top left", "Top right", "Bottom left", "Bottom right" };
+    int x = LABEL_X + 48;
+    for (int k = 0; k < 4; k++)
+      {
+	int w = 48 + 16 * (int) strlen (lab[k]) + 16;
+	i_corner[k] = add_icon (x, y - 44, x + w, y,
+				F_TEXT | F_SPRITE | F_VCENTRE | F_INDIR | F_CLICK | F_COLOURS (7, 1)
+				| (k == want_corner ? 1u << 21 : 0), lab[k], "Sradiooff,radioon", h_corner);
+	x += w + 24;
+      }
+    y -= ROW;
+  }
   y = group_end (y + 8);
 
   /* what programs get */
@@ -963,9 +999,13 @@ save_choice (int on)
     d2[n] = 0;
   else
     d2[0] = 0;
-  static char text[200];
-  snprintf (text, sizeof text, "| RISC3D: written by Configure's RISC3D window\n%s\n%s%s%s",
-	    on ? "Unset RISC3D$Off" : "Set RISC3D$Off 1", d2[0] ? "Set RISC3D$2D " : "", d2, d2[0] ? "\n" : "");
+  /* (1.13) and the stats panel, RISC3D$HUD, if it's shown from the start */
+  int hud, corner;
+  read_hud (&hud, &corner);
+  static char text[300];
+  snprintf (text, sizeof text, "| RISC3D: written by Configure's RISC3D window\n%s\n%s%s%s%s%s%s",
+	    on ? "Unset RISC3D$Off" : "Set RISC3D$Off 1", d2[0] ? "Set RISC3D$2D " : "", d2, d2[0] ? "\n" : "",
+	    hud ? "Set RISC3D$HUD " : "", hud ? (corner ? corner_name[corner] : "on") : "", hud ? "\n" : "");
   _swix (OS_File, _INR (0, 1) | _IN (4), 8, "<Choices$Write>.RISC3D", 0);
   return !_swix (OS_File, _INR (0, 2) | _INR (4, 5), 10, "<Choices$Write>.RISC3D.Settings", 0xFEB, text,
 		 text + strlen (text));
@@ -1023,6 +1063,7 @@ make (void)
   find_out ();
   want_on = !info.off;
   want_2d = info.state_2d != 0;
+  read_hud (&want_hud, &want_corner);
   build ();
   win = create_window ();
 }
@@ -1096,6 +1137,41 @@ main (int argc, char **argv)
 	      _swix (OS_SetVarVal, _INR (0, 4), "RISC3D$2D", want_2d ? "on" : "off", want_2d ? 2 : 3, 0, 0);
 	      if (want_on != info.off && !save_choice (want_on))	/* (the load choice unchanged: saved here) */
 		report ("RISC3D couldn't keep the choice in Choices:RISC3D.Settings: it lasts until the machine next starts.");
+	    }
+	  if (b[3] == win && i_hud >= 0 && b[4] == i_hud)
+	    {
+	      want_hud = !want_hud;
+	      int blk[4] = { win, i_hud, want_hud ? 1 << 21 : 0, 1 << 21 };
+	      _swix (Wimp_SetIconState, _IN (1), blk);
+	    }
+	  for (int k = 0; k < 4; k++)
+	    if (b[3] == win && i_corner[k] >= 0 && b[4] == i_corner[k])
+	      {
+		want_corner = k;
+		for (int j = 0; j < 4; j++)
+		  {
+		    int blk[4] = { win, i_corner[j], j == k ? 1 << 21 : 0, 1 << 21 };
+		    _swix (Wimp_SetIconState, _IN (1), blk);
+		  }
+	      }
+	  if (b[3] == win && b[4] == i_set)
+	    {
+	      /* (1.13) the stats panel: RISC3D$HUD now, for programs started
+		 from here on, and kept for the next start */
+	      int hud, corner;
+	      read_hud (&hud, &corner);
+	      if (hud != want_hud || (want_hud && corner != want_corner))
+		{
+		  if (want_hud)
+		    {
+		      const char *v = want_corner ? corner_name[want_corner] : "on";
+		      _swix (OS_SetVarVal, _INR (0, 4), "RISC3D$HUD", v, (int) strlen (v), 0, 0);
+		    }
+		  else
+		    _swix (OS_SetVarVal, _INR (0, 4), "RISC3D$HUD", 0, -1, 0, 0);	/* (unset: the key still works) */
+		  if (want_on != info.off && !save_choice (want_on))
+		    report ("RISC3D couldn't keep the choice in Choices:RISC3D.Settings: it lasts until the machine next starts.");
+		}
 	    }
 	  if (b[3] == win && b[4] == i_stats)
 	    {

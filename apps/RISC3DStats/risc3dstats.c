@@ -15,6 +15,8 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.09 (28 Nov 2026): the Engines key spread across its box in fixed
+   slots, so it stays inside the border ("cache 1%" ran over it).
    0.08 (28 Nov 2026): the graphs' scale labels kept inside their boxes
    ("64 MB" was over the Memory box's border).
    0.07 (28 Nov 2026): drawn as RISC OS draws its own windows, at the
@@ -46,7 +48,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.08 (28 Nov 2026)"
+#define VERSION "0.09 (28 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -703,14 +705,28 @@ redraw_contents (void)
   graph_frame (gx0, gy0, gx1, gy1, 4, pct_label);
   for (int k = nengines - 1; k >= 0; k--)
     line_graph (busy[k], 100, gx0, gy0, gx1, gy1, engine_rgb (k));
-  int lx = gx0, lyy = y - h + 22;
+  /* (0.09) the key: each engine gets a fixed slot wide enough for
+     "name 100%", spread across the box, so it stays inside the box's
+     border and doesn't shift as the figures change */
+  int slot[R3D_STATS_ENGINES], used = 0;
+  for (int k = 0; k < nengines; k++)
+    {
+      snprintf (b, sizeof b, "%s 100%%", engine_name[k]);
+      slot[k] = 30 + width (b);
+      used += slot[k];
+    }
+  int kx0 = x0 + 32, kx1 = x1 - 32;
+  int gap = nengines > 1 ? (kx1 - kx0 - used) / (nengines - 1) : 0;
+  if (gap < 8)
+    gap = 8;
+  int lx = kx0, lyy = y - h + 22;
   for (int k = 0; k < nengines; k++)
     {
       float v = nhist ? busy[k][nhist - 1] : 0;
       snprintf (b, sizeof b, "%s %.0f%%", engine_name[k], v);
       rect (lx, lyy + 4, lx + 20, lyy + 24, engine_rgb (k));
       say (lx + 30, lyy, C_BLACK, b);
-      lx += 30 + width (b) + 36;
+      lx += slot[k] + gap;
     }
 
   /* memory */

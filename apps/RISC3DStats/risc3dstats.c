@@ -537,11 +537,27 @@ box (int x0, int y0, int x1, int y1, const char *title)
   say (x0 + 32, y1 - 34, C_BLACK, title);
 }
 
-/* the Wimp's own radio buttons (radiooff, radioon, from its sprites) */
+/* a radio button as the Wimp draws one: a sunken white circle, with a
+   dark dot when it's chosen. (The Wimp's own radiooff/radioon sprites
+   came out as slivers when plotted into the 32 bpp sprite.) x, y is the
+   bottom left of a 40 x 40 square. */
+static void
+circle (int cx, int cy, int r, unsigned colour)
+{
+  gcol (colour);
+  plot (4, cx, cy);
+  plot (152 + 5, cx + r, cy);
+}
+
 static void
 radio (int x, int y, int on)
 {
-  _swix (Wimp_SpriteOp, _INR (0, 5), 34, 0, on ? "radioon" : "radiooff", ox + x, oy + y, 8);
+  int cx = x + 20, cy = y + 20;
+  circle (cx - 1, cy + 1, 18, C_MID);		/* the shadow, up and left */
+  circle (cx + 1, cy - 1, 18, C_WHITE);		/* the light, down and right */
+  circle (cx, cy, 16, C_WHITE);
+  if (on)
+    circle (cx, cy, 8, C_BLACK);
 }
 
 /* --- graphs: plain lines on white --- */
@@ -681,7 +697,7 @@ redraw_contents (void)
   y -= h + 24;
   h = 330;
   box (x0, y - h, x1, y, "Engines (last 75 seconds)");
-  int gx0 = x0 + 100, gx1 = x1 - 24, gy1 = y - 54, gy0 = y - h + 70;
+  int gx0 = x0 + 100, gx1 = x1 - 24, gy1 = y - 66, gy0 = y - h + 70;
   graph_frame (gx0, gy0, gx1, gy1, 4, pct_label);
   for (int k = nengines - 1; k >= 0; k--)
     line_graph (busy[k], 100, gx0, gy0, gx1, gy1, engine_rgb (k));
@@ -711,7 +727,7 @@ redraw_contents (void)
       if (limit > 0 && mem_top > limit)
 	mem_top = limit;
       box (x0, y - h, x1, y, "Memory");
-      gy1 = y - 54, gy0 = y - h + 24;
+      gy1 = y - 66, gy0 = y - h + 24;
       graph_frame (gx0, gy0, gx1, gy1, 4, mem_label);
       line_graph (mem_mb, mem_top, gx0, gy0, gx1, gy1, C_RED);
     }
@@ -730,7 +746,7 @@ redraw_contents (void)
     for (int k = -1; k < NSETS; k++)
       {
 	const char *nm = k < 0 ? "Off" : csets[k].name;
-	radio (rx, ry - 4, k == cset);
+	radio (rx, ry - 6, k == cset);
 	say (rx + 48, ry, C_BLACK, nm);
 	int w = 48 + width (nm);
 	chip_x0[k + 1] = rx, chip_x1[k + 1] = rx + w, chip_y0 = ry - 10, chip_y1 = ry + 34;

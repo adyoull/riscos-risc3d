@@ -1,5 +1,19 @@
 # Changelog
 
+## Release 0.31 (28 Nov 2026): !RISC3D 0.13-2, !RISC3DStats looks like RISC OS
+
+- **!RISC3DStats 0.07,** at the owner's request ("look less AI"). It's drawn as RISC OS draws its own windows, in place of the dark dashboard:
+  - the Wimp's grey, and the desktop font (Wimp_TextOp);
+  - grooved boxes with their titles in the border, as in Configure: the GPU, Engines, Memory, Counters, Programs;
+  - label: value lines in place of large-number tiles;
+  - plain line graphs on white in a sunken slab;
+  - radio buttons for the counter sets, drawn as the Wimp's (its `radiooff`/`radioon` sprites came out as slivers when plotted into the 32 bpp sprite);
+  - Task Manager-style bars;
+  - shorter wording ("Not counting.", "None.").
+- **`RISC3DStats$Counters`** set to Shaders, Textures, Pixels or Geometry starts counting that set at once.
+- **Checked on the owner's Pi** with YSFlight running, scripted through TestAgent (`docs/images/risc3dstats-pi4.png`). Shaders: pixels 81%, vertices 3%, idle 13% of shader time, YSFlight 58% of the GPU.
+- **Unchanged:** RISC3D 0.13 and V3DRender 0.45 (the Pi's `!RISC3D.GPU` has 0.45 now, put there by V3DRender). !RISC3DSetup is byte-identical. 0.13-1 (release 0.30) wasn't published.
+
 ## Release 0.30 (27 Nov 2026): !RISC3D 0.13-1, the GPU's performance counters
 
 - **RISC3D module 0.13: `RISC3D_Counters` (&5AF88)** and driver reason 7 (flags bit 6).

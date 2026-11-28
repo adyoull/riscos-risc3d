@@ -15,6 +15,14 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.10 (28 Nov 2026): the Shaders set's QPU figures are shares of 8 QPUs
+   x GPU cycles (V3DRender 0.46 measured that the QPU counters are
+   totals over all 8 QPUs, and that much of their time is in no
+   counter), with a line saying so; without cycle-count (a GPU that has
+   none), still shares of the QPU time counted, and the line says that.
+   "Texture reads (quads)" is "Texture accesses" (the counter counts
+   something smaller than quads). RISC3DStats$Demo makes up counter
+   figures too.
    0.09 (28 Nov 2026): the Engines key spread across its box in fixed
    slots, so it stays inside the border ("cache 1%" ran over it).
    0.08 (28 Nov 2026): the graphs' scale labels kept inside their boxes
@@ -48,7 +56,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.09 (28 Nov 2026)"
+#define VERSION "0.10 (28 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -152,12 +160,13 @@ demo (struct r3d_stats *s, const char **name)
   return 0;
 }
 
+static int demo_on = -1;		/* (0.10) RISC3DStats$Demo: made-up figures, counters too */
+
 static void
 sample (void)
 {
   int size = 0;
   const char *name = 0;
-  static int demo_on = -1;
   if (demo_on < 0)
     demo_on = getenv ("RISC3DStats$Demo") != 0;
   _kernel_oserror *e = demo_on ? demo (&cur, &name)
@@ -280,6 +289,8 @@ static double cycles_rate;		/* cycle-count a second, if selected */
 static int
 event_number (const char *name)
 {
+  if (demo_on > 0)
+    return 0;				/* (0.10) the demo has every event */
   for (unsigned n = 0; n < 256; n++)
     {
       const char *nm = 0, *desc = 0;
@@ -313,7 +324,7 @@ counters_choose (int set)
       snprintf (ev_name[nev], sizeof ev_name[nev], "%s", csets[set].events[i]);
       nev++;
     }
-  _kernel_oserror *e = nev ? _swix (RISC3D_Counters, _INR (0, 3), 0, 1, ev_num, nev) : 0;
+  _kernel_oserror *e = nev && demo_on <= 0 ? _swix (RISC3D_Counters, _INR (0, 3), 0, 1, ev_num, nev) : 0;
   dlog ("choose %d: %d events, %s", set, nev, e ? e->errmess : "ok");
   if (e || !nev)
     {
@@ -328,6 +339,27 @@ counters_choose (int set)
 static void
 counters_sample (void)
 {
+  if (demo_on > 0)
+    {
+      /* (0.10) made-up rates: 500 MHz, the QPUs a third busy */
+      have_counters = 1;
+      static const struct { const char *ev; double rate; } d[] = {
+	{ "cycle-count", 500e6 }, { "QPU-total-active-clk-cycles-fragment-shading", 1.05e9 },
+	{ "QPU-total-active-clk-cycles-vertex-coord-shading", 0.32e9 }, { "QPU-total-clk-cycles-waiting-TMU", 0.61e9 },
+	{ "QPU-total-clk-cycles-waiting-varyings", 0.04e9 }, { "QPU-total-clk-cycles-waiting-scoreboard", 0.12e9 },
+	{ "QPU-total-idle-clk-cycles", 0.48e9 } };
+      cycles_rate = 0;
+      for (int i = 0; i < nev; i++)
+	{
+	  ev_rate[i] = 2.5e6 * (i + 1);
+	  for (unsigned k = 0; k < sizeof d / sizeof d[0]; k++)
+	    if (!strcmp (ev_name[i], d[k].ev))
+	      ev_rate[i] = d[k].rate * (0.9 + 0.2 * (rand () % 100) / 100.0);
+	  if (!strcmp (ev_name[i], "cycle-count"))
+	    cycles_rate = ev_rate[i];
+	}
+      return;
+    }
   if (have_counters < 0)
     {
       const char *nm = 0, *desc = 0;
@@ -378,7 +410,7 @@ event_label (const char *n, int *qpu_time)
     { "QPU-total-clk-cycles-waiting-varyings", "Waiting for varyings", 1 },
     { "QPU-total-clk-cycles-waiting-scoreboard", "Waiting for the tile buffer", 1 },
     { "QPU-total-idle-clk-cycles", "Idle", 1 },
-    { "TMU-total-text-quads-access", "Texture reads (quads)", 0 },
+    { "TMU-total-text-quads-access", "Texture accesses", 0 },
     { "TMU-total-text-cache-miss", "Texture cache misses", 0 },
     { "L2T-total-cache-hit", "L2 cache hits", 0 },
     { "L2T-total-cache-miss", "L2 cache misses", 0 },
@@ -419,11 +451,13 @@ static int WIN_H = 1220;
 #define LINE 44				/* a line of desktop text */
 
 static int nev_shown (void) { return nev; }
+#define QPUS 8				/* (0.10) the Pi 4's V3D 4.2 has 8 QPUs */
 
 static int
 counters_height (void)
 {
-  return 50 + 56 + (nev_shown () ? nev_shown () * LINE : LINE) + 20;
+  /* (0.10) the Shaders set has a line saying what its shares are of */
+  return 50 + 56 + (nev_shown () ? nev_shown () * LINE : LINE) + (cset == 0 && nev ? LINE : 0) + 20;
 }
 
 static int
@@ -796,8 +830,16 @@ redraw_contents (void)
 	const char *lab = event_label (ev_name[i], &qpu);
 	say (x0 + 32, ry, C_BLACK, lab);
 	double v = ev_rate[i], pct = -1;
-	if (qpu && qpu_total > 0 && cset == 0)
+	/* (0.10) QPU time: of 8 QPUs x GPU cycles when the driver gives
+	   cycle-count (V3DRender 0.46: the counters are totals over the
+	   QPUs, and much of their time is in none of them), else of the
+	   QPU time counted */
+	if (qpu && cset == 0 && cycles_rate > 0)
+	  pct = v * 100.0 / (QPUS * cycles_rate);
+	else if (qpu && qpu_total > 0 && cset == 0)
 	  pct = v * 100.0 / qpu_total;
+	if (pct > 100)
+	  pct = 100;
 	else if (!strcmp (ev_name[i], "TMU-total-text-cache-miss") && tmu_reads > 0)
 	  pct = v * 100.0 / tmu_reads;
 	else if (!strncmp (ev_name[i], "L2T-total-cache-", 16) && l2_all > 0)
@@ -822,6 +864,9 @@ redraw_contents (void)
 	  }
 	say_right (x1 - 32, ry, C_BLACK, vb);
       }
+    if (cset == 0 && nev)
+      say (x0 + 32, ry, C_DARK, cycles_rate > 0 ? "Shares are of the time of all 8 QPUs (8 x GPU cycles)."
+				   : "Shares are of the QPU time counted.");
   }
 
   /* programs */

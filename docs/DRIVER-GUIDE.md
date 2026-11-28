@@ -192,7 +192,9 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     - Count for every job until the next select, or until the selecting task ends (Service_WimpCloseDown, r0 = 0).
   - **r1 = 2, read:** r2 → buffer, r3 = its size → r3 = the bytes written. The block is `struct r3d_counters` (`lib/r3d_stats.h`): the count, the events, the selecting task, `now_ns`, and 64-bit totals since the select.
   - **Programs reach it** through `RISC3D_Counters` (&5AF88), r0 = 0 and r1-r3 as above. Error &823D06 if the driver doesn't offer it.
-  - V3DRender 0.45 gives V3D 4.2's 87 events, named as in Linux's `v3d_perfmon.c`.
+  - V3DRender 0.45 on gives V3D 4.2's 87 events, named as in Linux's `v3d_perfmon.c`.
+    - V3DRender measured (0.46) that the QPU counters are totals over all 8 QPUs: each counts one a thread-instruction (valid instructions) or one a QPU-cycle (idle, active, stalls), so their ceiling is 8 × cycle-count. Idle counts only while the QPUs have work, and much of their time is in no counter. !RISC3DStats shows them as shares of 8 × cycle-count.
+  - **A driver may give fewer events, and a lower limit a select** (VC4Render: 30 events, 16 a select). Use Linux's names where the event is the same, so programs that look events up by name find them. !RISC3DStats leaves out any name the driver doesn't list.
 - **Hardware:** only if you registered with flags bit 3. Write what you know
   about the GPU itself as lines of `label` TAB `value`, each ended by a
   line feed, then a 0. For example: `GPU` TAB `V3D 4.2, revision 14`,

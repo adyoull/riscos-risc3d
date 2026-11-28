@@ -1,4 +1,4 @@
-!RISC3DStats 0.09 (28 Nov 2026)
+!RISC3DStats 0.10 (28 Nov 2026)
 
 Shows what your 3D driver's GPU is doing, twice a second:
 
@@ -9,7 +9,8 @@ Shows what your 3D driver's GPU is doing, twice a second:
 - frames shown by the GPU, and desktop copies and fills on the GPU,
   a second;
 - the GPU's performance counters, in four sets you choose with the
-  buttons: Shaders (where the shader cores' time goes), Textures (reads
+  buttons: Shaders (how busy the 8 shader cores, the QPUs, were, as a
+  share of all their time), Textures (accesses
   and cache misses), Pixels (depth tests, pixels written) and Geometry
   (primitives drawn, culled, clipped). Counting stops when you choose
   Off or quit;

@@ -1175,9 +1175,13 @@ main (int argc, char **argv)
 	    }
 	  if (b[3] == win && b[4] == i_stats)
 	    {
-	      /* (1.13) Filer_Run, so it starts as a task of its own */
+	      /* (1.13) Filer_Run, so it starts as a task of its own. With the
+		 path written out: given "<RISC3DStats$Dir>", the Filer opens
+		 the application as a folder (seen on the Pi) */
 	      const char *d = getenv ("RISC3DStats$Dir");
-	      if (d && *d && _swix (OS_CLI, _IN (0), "Filer_Run <RISC3DStats$Dir>"))
+	      char cmd[300];
+	      if (d && *d && (snprintf (cmd, sizeof cmd, "Filer_Run %s", d) >= (int) sizeof cmd
+			      || _swix (OS_CLI, _IN (0), cmd)))
 		report ("RISC3D Stats couldn't be started.");
 	    }
 	  if (b[3] == win && b[4] == i_set)

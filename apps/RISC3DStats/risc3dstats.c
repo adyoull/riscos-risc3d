@@ -15,6 +15,10 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.11 (28 Nov 2026): the QPU shares are of 2 x GPU cycles, what all 8
+   QPUs can issue (V3DRender's correction: a QPU issues once every 4
+   cycles); and on V3DRender, the two events found to read 0 on the Pi 4
+   (waiting for the scoreboard, zero-coverage quads) say "not counted".
    0.10 (28 Nov 2026): the Shaders set's QPU figures are shares of 8 QPUs
    x GPU cycles (V3DRender 0.46 measured that the QPU counters are
    totals over all 8 QPUs, and that much of their time is in no
@@ -56,7 +60,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.10 (28 Nov 2026)"
+#define VERSION "0.11 (28 Nov 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -341,13 +345,13 @@ counters_sample (void)
 {
   if (demo_on > 0)
     {
-      /* (0.10) made-up rates: 500 MHz, the QPUs a third busy */
+      /* (0.10) made-up rates: 500 MHz, fragment shading about half of what the QPUs can issue */
       have_counters = 1;
       static const struct { const char *ev; double rate; } d[] = {
-	{ "cycle-count", 500e6 }, { "QPU-total-active-clk-cycles-fragment-shading", 1.05e9 },
-	{ "QPU-total-active-clk-cycles-vertex-coord-shading", 0.32e9 }, { "QPU-total-clk-cycles-waiting-TMU", 0.61e9 },
-	{ "QPU-total-clk-cycles-waiting-varyings", 0.04e9 }, { "QPU-total-clk-cycles-waiting-scoreboard", 0.12e9 },
-	{ "QPU-total-idle-clk-cycles", 0.48e9 } };
+	{ "cycle-count", 500e6 }, { "QPU-total-active-clk-cycles-fragment-shading", 0.52e9 },
+	{ "QPU-total-active-clk-cycles-vertex-coord-shading", 0.08e9 }, { "QPU-total-clk-cycles-waiting-TMU", 0.15e9 },
+	{ "QPU-total-clk-cycles-waiting-varyings", 0.01e9 }, { "QPU-total-clk-cycles-waiting-scoreboard", 0.03e9 },
+	{ "QPU-total-idle-clk-cycles", 0.12e9 } };
       cycles_rate = 0;
       for (int i = 0; i < nev; i++)
 	{
@@ -451,7 +455,8 @@ static int WIN_H = 1220;
 #define LINE 44				/* a line of desktop text */
 
 static int nev_shown (void) { return nev; }
-#define QPUS 8				/* (0.10) the Pi 4's V3D 4.2 has 8 QPUs */
+#define QPU_ISSUE 2			/* (0.11) what 8 QPUs can issue a GPU cycle: each
+					   issues once every 4 cycles (V3DRender, measured) */
 
 static int
 counters_height (void)
@@ -828,14 +833,20 @@ redraw_contents (void)
       {
 	int qpu = 0;
 	const char *lab = event_label (ev_name[i], &qpu);
+	/* (0.11) events V3DRender found read 0 on the Pi 4 (0 A.D.'s runs) */
+	if (!strncmp (driver_name, "V3DRender", 9)
+	    && (!strcmp (ev_name[i], "QPU-total-clk-cycles-waiting-scoreboard")
+		|| !strcmp (ev_name[i], "TLB-quads-with-zero-coverage")))
+	  lab = !strcmp (ev_name[i], "TLB-quads-with-zero-coverage") ? "No coverage (not counted)" : "Tile buffer (not counted)";
 	say (x0 + 32, ry, C_BLACK, lab);
 	double v = ev_rate[i], pct = -1;
-	/* (0.10) QPU time: of 8 QPUs x GPU cycles when the driver gives
-	   cycle-count (V3DRender 0.46: the counters are totals over the
-	   QPUs, and much of their time is in none of them), else of the
+	/* (0.10, 0.11) QPU time: of what all 8 QPUs can issue, 2 x GPU
+	   cycles, when the driver gives cycle-count (V3DRender: the
+	   counters are totals over the QPUs, one a QPU every 4 cycles at
+	   most, and much of their time is in none of them), else of the
 	   QPU time counted */
 	if (qpu && cset == 0 && cycles_rate > 0)
-	  pct = v * 100.0 / (QPUS * cycles_rate);
+	  pct = v * 100.0 / (QPU_ISSUE * cycles_rate);
 	else if (qpu && qpu_total > 0 && cset == 0)
 	  pct = v * 100.0 / qpu_total;
 	if (pct > 100)
@@ -865,7 +876,7 @@ redraw_contents (void)
 	say_right (x1 - 32, ry, C_BLACK, vb);
       }
     if (cset == 0 && nev)
-      say (x0 + 32, ry, C_DARK, cycles_rate > 0 ? "Shares are of the time of all 8 QPUs (8 x GPU cycles)."
+      say (x0 + 32, ry, C_DARK, cycles_rate > 0 ? "Shares are of what all 8 QPUs can issue (2 x GPU cycles)."
 				   : "Shares are of the QPU time counted.");
   }
 

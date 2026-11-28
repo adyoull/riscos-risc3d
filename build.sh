@@ -619,8 +619,8 @@ kit out/RISC3D-0.13-3.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
   "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
   "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
 
-# !RISC3D 0.13-4 (release 0.33, 28 Nov 2026): V3DRender 0.46, !RISC3DStats 0.10
-# (QPU shares of 8 x GPU cycles), !RISC3DSetup 1.13 (the Stats button)
+# !RISC3D 0.13-4 (release 0.33, 28 Nov 2026): V3DRender 0.46, !RISC3DStats 0.11
+# (QPU shares of 2 x GPU cycles), !RISC3DSetup 1.13 (the Stats button)
 kit out/RISC3D-0.13-4.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
   "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
   "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "out/modules/Linux3D,ffa=GPU/Linux3D,ffa" \

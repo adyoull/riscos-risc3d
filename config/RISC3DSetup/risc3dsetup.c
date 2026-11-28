@@ -9,6 +9,8 @@
    moment, as a program would. A DRM device (V3DRender) is drawn with
    Mesa's own driver inside each program, so there it says that.
 
+   1.13: a Stats button, which opens !RISC3DStats (shaded when the Filer
+   hasn't seen it).
    1.12: built with riscos-crossdev 1.14 (UnixLib 5.0.3.12 inside).
    1.11: relinked with riscos-unixlib 5.0.3.12 (word-aligned .data).
    1.10: relinked with riscos-unixlib 5.0.3.11; no source change.
@@ -118,7 +120,7 @@ typedef struct
 
 #define ICONS 96
 static icon icons[ICONS];
-static int nicons, i_refresh, i_cancel, i_set, i_load, i_2d = -1;
+static int nicons, i_refresh, i_cancel, i_set, i_load, i_2d = -1, i_stats = -1;
 static int want_on;			/* the choice shown */
 static int want_2d;			/* (1.07) desktop 2D on the GPU, as shown */
 static int win = -1, win_h;
@@ -135,6 +137,7 @@ static char title[] = "RISC3D";
 #define F_INDIR 0x100u
 #define F_RIGHT 0x200u
 #define F_CLICK (3u << 12)
+#define F_SHADED (1u << 22)
 #define F_COLOURS(fg, bg) (((unsigned) (fg) << 24) | ((unsigned) (bg) << 28))
 
 static int
@@ -309,19 +312,32 @@ build (void)
   row (&y, drv_label, in_use, h_drv);
   y = group_end (y + 8);
 
-  /* RISC3D's version, and the buttons */
+  /* RISC3D's version, and the buttons: (1.13) Stats, Refresh, Close, Set,
+     each 160 wide with 16 between */
   y -= 8;
-  add_icon (MARGIN, y - 68, WIN_W - MARGIN - 3 * 200 - 3 * 24, y, F_TEXT | F_VCENTRE | F_INDIR | F_COLOURS (5, 1), info.version_text, "",
+#define BTN(n) (WIN_W - MARGIN - (n) * 160 - ((n) - 1) * 16)
+  add_icon (MARGIN, y - 68, BTN (4) - 16, y, F_TEXT | F_VCENTRE | F_INDIR | F_COLOURS (5, 1), info.version_text, "",
 	    h_version);
-  i_refresh = add_icon (WIN_W - MARGIN - 3 * 200 - 2 * 24, y - 68, WIN_W - MARGIN - 2 * 200 - 2 * 24, y,
+  /* (1.13) Stats opens !RISC3DStats, if the Filer has seen it (its !Boot
+     sets RISC3DStats$Dir); shaded if not */
+  const char *sd = getenv ("RISC3DStats$Dir");
+  int have_stats = sd && *sd;
+  i_stats = add_icon (BTN (4), y - 68, BTN (3) - 16, y,
+		      F_TEXT | F_BORDER | F_HCENTRE | F_VCENTRE | F_FILLED | F_INDIR | F_CLICK | F_COLOURS (7, 1)
+		      | (have_stats ? 0 : F_SHADED),
+		      "Stats", "R5,3",
+		      have_stats ? "Click SELECT to open RISC3D Stats, which shows what the GPU is doing as it happens."
+				 : "RISC3D Stats isn't installed, or the Filer hasn't seen it yet. It comes with RISC3D: open the folder !RISC3DStats is in, then click Refresh.");
+  i_refresh = add_icon (BTN (3), y - 68, BTN (2) - 16, y,
 			F_TEXT | F_BORDER | F_HCENTRE | F_VCENTRE | F_FILLED | F_INDIR | F_CLICK | F_COLOURS (7, 1),
 			"Refresh", "R5,3", "Click SELECT to look again (for a driver loaded or changed since).");
-  i_cancel = add_icon (WIN_W - MARGIN - 2 * 200 - 24, y - 68, WIN_W - MARGIN - 200 - 24, y,
+  i_cancel = add_icon (BTN (2), y - 68, BTN (1) - 16, y,
 		       F_TEXT | F_BORDER | F_HCENTRE | F_VCENTRE | F_FILLED | F_INDIR | F_CLICK | F_COLOURS (7, 1),
 		       "Close", "R5,3", "Click SELECT to close this window (a choice not Set is left as it was).");
-  i_set = add_icon (WIN_W - MARGIN - 200, y - 68, WIN_W - MARGIN, y,
+  i_set = add_icon (BTN (1), y - 68, WIN_W - MARGIN, y,
 		    F_TEXT | F_BORDER | F_HCENTRE | F_VCENTRE | F_FILLED | F_INDIR | F_CLICK | F_COLOURS (7, 1),
 		    "Set", "R6,3", "Click SELECT to use the choice now (when no program has a 3D context open) and keep it for the next start. The window stays open and shows the result.");
+#undef BTN
   win_h = -(y - 68 - 24);
 }
 
@@ -1080,6 +1096,13 @@ main (int argc, char **argv)
 	      _swix (OS_SetVarVal, _INR (0, 4), "RISC3D$2D", want_2d ? "on" : "off", want_2d ? 2 : 3, 0, 0);
 	      if (want_on != info.off && !save_choice (want_on))	/* (the load choice unchanged: saved here) */
 		report ("RISC3D couldn't keep the choice in Choices:RISC3D.Settings: it lasts until the machine next starts.");
+	    }
+	  if (b[3] == win && b[4] == i_stats)
+	    {
+	      /* (1.13) Filer_Run, so it starts as a task of its own */
+	      const char *d = getenv ("RISC3DStats$Dir");
+	      if (d && *d && _swix (OS_CLI, _IN (0), "Filer_Run <RISC3DStats$Dir>"))
+		report ("RISC3D Stats couldn't be started.");
 	    }
 	  if (b[3] == win && b[4] == i_set)
 	    {

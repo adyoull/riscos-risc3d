@@ -32,4 +32,8 @@ context open, else at the next start.
 Set leaves the window open, showing the result. Refresh looks again;
 Close closes the window. *RISC3D at the command line gives the same.
 
+Stats opens RISC3D Stats, which shows what the GPU is doing as it
+happens. It's shaded until the Filer has seen !RISC3DStats (it comes with
+RISC3D): open the folder it's in, then click Refresh.
+
 Copyright (c) 2026 Andrew Youll. MIT licence.

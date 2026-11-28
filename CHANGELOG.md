@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **!RISC3DSetup 1.13: a Stats button** in Configure's RISC3D page (at the owner's request), beside Refresh, Close and Set. It opens !RISC3DStats with Filer_Run. It's shaded, with help saying why, when `RISC3DStats$Dir` isn't set (the Filer hasn't seen !RISC3DStats). The four buttons are 160 wide with 16 between, so RISC3D's version line keeps its room. Not yet checked on the Pi: Strada was using the GPU.
+
 ## Release 0.32 (28 Nov 2026): !RISC3D 0.13-3, !RISC3DStats's labels inside their boxes
 
 - **!RISC3DStats 0.08:** the graphs' scale labels sit inside their boxes. "64 MB" was over the Memory box's border (the owner's report).

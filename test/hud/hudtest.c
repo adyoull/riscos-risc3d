@@ -177,6 +177,25 @@ main (void)
     }
   ppm ("out/hud-coarse.ppm");
   CHECK (1, "coarse clock");
+  /* r3d_hud_software: a driver, but this program draws in software */
+  var = "on"; stats_on = 1; r3d_hud_source (&s);
+  run (2, 16.7, 0, 0);
+  int gpu_h = r3d_hud_image ()->height;
+  unsigned before = r3d_hud_image ()->serial;
+  r3d_hud_software (1);
+  CHECK (r3d_hud_image ()->serial != before, "redrawn at once");
+  CHECK (r3d_hud_image ()->height < gpu_h, "software: no GPU lines (%d < %d)", r3d_hud_image ()->height, gpu_h);
+  run (2, 16.7, 0, 0);
+  CHECK (r3d_hud_image ()->height < gpu_h, "stays software");
+  ppm ("out/hud-software-with-driver.ppm");
+  r3d_hud_software (1);
+  before = r3d_hud_image ()->serial;
+  r3d_hud_software (1);
+  CHECK (r3d_hud_image ()->serial == before, "the same again: no redraw");
+  r3d_hud_software (0);
+  run (1.2, 16.7, 0, 0);
+  CHECK (r3d_hud_image ()->height == gpu_h, "back to the GPU's lines");
+
   printf ("hudtest: %d checks, %d failed\n", checks, fails);
   return fails != 0;
 }

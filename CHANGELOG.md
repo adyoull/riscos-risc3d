@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Client library 0.13-4:** `r3d_hud_software (on)`, at riscos-mesa's request. Their Pi run found the panel naming V3DRender at 0% for a program they'd put in software (`LIBGL_ALWAYS_SOFTWARE`); EGL now tells the panel, and it says "Drawn in software". `test/hud/hudtest.c` 27 checks.
+- **riscos-mesa 20.3.5-26test1 calls the panel** in EGL's swap, on the GPU (copied with `pipe->blit`) and in software (drawn, with what was under it put back after). Checked on the owner's Pi: 58 frames a second with and without it.
+
 ## Release 0.33 (28 Nov 2026): !RISC3D 0.13-4: V3DRender 0.46, the Stats button, the stats panel in games
 
 - **Configure's RISC3D page 1.13:** the **Stats** button opens !RISC3DStats (shaded until the Filer has seen it), and **Show the stats panel in games** with a corner. Checked on the owner's Pi: the button first opened !RISC3DStats as a folder, because the Filer was given `<RISC3DStats$Dir>` unexpanded; it now passes the path written out, and RISC3D Stats starts.

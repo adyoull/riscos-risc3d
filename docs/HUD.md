@@ -30,7 +30,7 @@ Ctrl+Shift+H shows and hides it at any time, mid-game, unless it's off. Set the 
 
 ## Which programs
 
-Programs whose frames go through RISC3D's client library in riscos-mesa's EGL (the Mesa ports: SDL2 games, 0 A.D., the Doom 3 port and so on), once riscos-mesa calls it. That's in software and on the GPU alike. Programs that draw straight to the screen don't get it.
+Programs whose frames go through riscos-mesa's EGL (the Mesa ports: SDL2 games, 0 A.D., the Doom 3 port and so on), from !MesaLibs 20.3.5-26 (26test1 is the first test build). That's in software and on the GPU alike. Programs that draw straight to the screen don't get it.
 
 ## For the code that shows frames
 
@@ -54,6 +54,7 @@ if (r3d_hud_frame ())
 
 - **Formats** for `r3d_hud_draw`: `R3D_HUD_RGBX` (GL_RGBA, RISC OS 32-bit sprites), `R3D_HUD_BGRX`, `R3D_HUD_RGB565` (red at the top), `R3D_HUD_BGR565` (RISC OS 64K colours). It's clipped to the frame.
 - **Cost:** a key test a frame (three OS_Byte 129 calls), and twice a second one RISC3D_Statistics call and the panel's redraw (304 × 164 pixels at most).
+- **A program in software** (EGL's context isn't RISC3D's, though RISC3D has a driver): call `r3d_hud_software (1)` (client 0.13-4), and the panel says "Drawn in software".
 - **Threads:** not thread-safe; call it from the thread that shows frames.
 - **Tests:** `test/hud/hudtest.c` runs it on the build machine with a fake clock, key and statistics; `out/hudrun,ff8` runs it on RISC OS without a game and saves the panel as a sprite.
 

@@ -19,9 +19,27 @@
    with an EGL context in the other's share group. Whether rol-3d can (its
    "rol-3d-info" answer ends ";share") is reason 3's r1 bit 0.
 
+   0.07: statistics for RISC3D_Statistics (flags bit 5, entry reason 6),
+   for !RISC3DStats and the stats panel in games. rol-3d 0.21 on answers
+   on the abstract socket "rol-3d-stats" with what Linux's kernel knows of
+   each context process's GPU work (its DRM fdinfo: time on each engine,
+   memory), the GPU's clock and temperature and the memory it may use; or
+   "software ..." when Linux draws in software, which is an error here (no
+   GPU figures). Each process is a client, with the RISC OS task that
+   opened its first context. Also: rol-3d's error text was copied from 3
+   bytes past the end of its buffer.
+
    Copyright (c) 2026 Andrew Youll. MIT licence (see LICENSE). */
 
 #include "cmodule.h"
+/* (the module build has no <stdint.h>) */
+typedef unsigned int uint32_t;
+typedef int int32_t;
+typedef unsigned long long uint64_t;
+typedef long long int64_t;
+#define R3D_STATS_NO_STDINT
+#include "../../lib/r3d_stats.h"
+_Static_assert (sizeof (struct r3d_stats) == 288 && sizeof (struct r3d_client) == 56, "RISC3D's statistics block");
 
 #define IXSupport_LinuxSyscall	0x59EC0
 #define RISC3D_Register		0x5AF81		/* RISC3D_Register (allocated) */
@@ -40,7 +58,7 @@
 
 void driver_entry (void);
 
-static struct { int used, sock, pid, shares; unsigned area, bytes, wakes, waits; } ctx[MAXCTX];
+static struct { int used, sock, pid, shares; unsigned area, bytes, wakes, waits, task; } ctx[MAXCTX];
 static int registered;
 
 ERROR_BLOCK (err_nohelper, 0x823C00, "Linux's 3D helper isn't running (rol-3d)");
@@ -50,7 +68,11 @@ ERROR_BLOCK (err_map, 0x823C03, "Linux3D couldn't map the renderer's memory");
 ERROR_BLOCK (err_notrol, 0x823C05, "Linux3D is the 3D driver for RISC OS on Linux only");
 ERROR_BLOCK (err_norol3d, 0x823C06, "Linux3D needs Linux's riscos-risc3d package (rol-3d), which isn't installed");
 ERROR_BLOCK (err_oldhelper, 0x823C07, "Linux's rol-3d is too old to share objects between contexts (riscos-risc3d 0.23 on is needed)");
+ERROR_BLOCK (err_software, 0x823C08, "Linux draws in software here, so there are no GPU figures");
+ERROR_BLOCK (err_nostats, 0x823C09, "Linux's rol-3d is too old to give GPU figures (riscos-risc3d 0.24-1 on is needed)");
 static struct { int errnum; char errmess[240]; } err_helper = { 0x823C04, "" };
+#define Wimp_ReadSysInfo	0x400F2
+#define TaskManager_TaskNameFromHandle 0x42681
 
 static int
 lsys (int nr, unsigned a, unsigned b, unsigned c, unsigned d, unsigned e, unsigned f)
@@ -142,7 +164,8 @@ ctx_open (regs *r)
 	lsys (NR_close, (unsigned) fd, 0, 0, 0, 0, 0);
       if (n > 4 && rep[0] == 'E')
 	{
-	  memcpy (err_helper.errmess, rep + 4, sizeof err_helper.errmess - 1);
+	  /* (0.07: no further than rep's end; it read 3 bytes past it) */
+	  memcpy (err_helper.errmess, rep + 4, sizeof rep - 4);
 	  return (oserror *) &err_helper;
 	}
       return ERR (err_gone);
@@ -169,6 +192,9 @@ ctx_open (regs *r)
   ctx[i].wakes = ctx[i].waits = 0;
   ctx[i].pid = (int) pid;
   ctx[i].shares = r->r[1] & 1 ? (int) sh + 1 : 0;
+  /* (0.07) the task that opened it, for the statistics' clients */
+  regs t = {{ 5 }};
+  ctx[i].task = swix_regs (Wimp_ReadSysInfo, &t) ? 0 : t.r[0];
   r->r[0] = (unsigned) i + 1;
   r->r[1] = (unsigned) a;
   r->r[2] = bytes;
@@ -222,6 +248,166 @@ describe (regs *r)
   return 0;
 }
 
+/* (0.07) reason 6: RISC3D_Statistics, from rol-3d's "rol-3d-stats" */
+static int
+eq (const char *a, const char *b)
+{
+  while (*a && *a == *b)
+    a++, b++;
+  return *a == *b;
+}
+
+static int
+starts (const char *s, const char *with)
+{
+  while (*with && *s == *with)
+    s++, with++;
+  return !*with;
+}
+
+static int
+word (const char **p, char *out, int n)
+{
+  while (**p == ' ')
+    (*p)++;
+  int k = 0;
+  while (**p && **p != ' ' && **p != '\n')
+    {
+      if (k < n - 1)
+	out[k++] = **p;
+      (*p)++;
+    }
+  out[k] = 0;
+  return k;
+}
+
+static uint64_t
+number (const char **p)
+{
+  while (**p == ' ')
+    (*p)++;
+  uint64_t v = 0;
+  int neg = **p == '-';
+  if (neg)
+    (*p)++;
+  for (; **p >= '0' && **p <= '9'; (*p)++)
+    v = v * 10 + (uint64_t) (**p - '0');
+  return neg ? (uint64_t) -(int64_t) v : v;
+}
+
+static oserror *
+statistics (regs *r)
+{
+  static char b[8192];
+  int s = lsys (NR_socket, 1 /* AF_UNIX */, 1 /* SOCK_STREAM */ | O_CLOEXEC, 0, 0, 0, 0);
+  static const char addr[] = "\1\0\0rol-3d-stats";	/* abstract name */
+  if (s < 0)
+    return ERR (err_nostats);
+  if (lsys (NR_connect, (unsigned) s, (unsigned) addr, 2 + 13, 0, 0, 0) != 0)
+    {
+      lsys (NR_close, (unsigned) s, 0, 0, 0, 0, 0);
+      return ERR (err_nostats);
+    }
+  unsigned got = 0;
+  for (;;)
+    {
+      int n = lsys (NR_read, (unsigned) s, (unsigned) (b + got), sizeof b - 1 - got, 0, 0, 0);
+      if (n == -4 || n == -11)
+	continue;
+      if (n <= 0)
+	break;
+      got += (unsigned) n;
+      if (got >= sizeof b - 1 || !b[got - 1])
+	break;
+    }
+  lsys (NR_close, (unsigned) s, 0, 0, 0, 0, 0);
+  b[got] = 0;
+  if (got >= 8 && starts (b, "software"))
+    return ERR (err_software);
+  if (got < 14 || !starts (b, "rol-3d-stats 1"))
+    return ERR (err_nostats);
+
+  struct r3d_stats *st = (struct r3d_stats *) r->r[1];
+  unsigned size = r->r[2];
+  unsigned head = (unsigned) sizeof (struct r3d_stats);
+  if (size < head)
+    {
+      r->r[2] = head;
+      return 0;
+    }
+  st->version = R3D_STATS_VERSION;
+  st->flags = R3D_STATS_CLIENTS;
+  unsigned room = (size - head) / (unsigned) sizeof (struct r3d_client), nc = 0, wanted = 0;
+  uint64_t used = 0;
+  for (const char *p = b; *p;)
+    {
+      char key[16];
+      word (&p, key, sizeof key);
+      if (eq (key, "now"))
+	st->now_ns = number (&p);
+      else if (eq (key, "clock"))
+	{
+	  st->clock_mhz = (uint32_t) number (&p);
+	  st->clock_max_mhz = (uint32_t) number (&p);
+	  st->flags |= R3D_STATS_CLOCK;
+	}
+      else if (eq (key, "temp"))
+	{
+	  st->temp_mc = (int32_t) number (&p);
+	  st->flags |= R3D_STATS_TEMPERATURE;
+	}
+      else if (eq (key, "memlimit"))
+	st->mem_limit = number (&p);
+      else if (eq (key, "engine") && st->nengines < R3D_STATS_ENGINES)
+	{
+	  struct r3d_engine *e = &st->engine[st->nengines++];
+	  word (&p, e->name, sizeof e->name);
+	  e->busy_ns = number (&p);
+	}
+      else if (eq (key, "client"))
+	{
+	  unsigned pid = (unsigned) number (&p);
+	  uint64_t busy = number (&p), mem = number (&p);
+	  used += mem;
+	  /* only our own contexts' processes: the task that opened the first */
+	  int i;
+	  for (i = 0; i < MAXCTX && !(ctx[i].used && ctx[i].pid == (int) pid); i++)
+	    ;
+	  if (i < MAXCTX)
+	    {
+	      wanted++;
+	      if (nc < room)
+		{
+		  struct r3d_client *c = &st->client[nc++];
+		  c->task = ctx[i].task;
+		  c->busy_ns = busy;
+		  c->mem_bytes = mem;
+		  regs t = {{ ctx[i].task }};
+		  if (ctx[i].task && !swix_regs (TaskManager_TaskNameFromHandle, &t) && t.r[0])
+		    {
+		      const char *nm = (const char *) t.r[0];
+		      unsigned k = 0;
+		      while (k < sizeof c->name - 1 && (unsigned char) nm[k] >= ' ')
+			c->name[k] = nm[k], k++;
+		      c->name[k] = 0;
+		    }
+		}
+	    }
+	}
+      while (*p && *p != '\n')
+	p++;
+      if (*p)
+	p++;
+    }
+  st->mem_used = used;
+  if (st->mem_limit)
+    st->flags |= R3D_STATS_MEMORY;
+  st->nclients = nc;
+  st->size = head + nc * (unsigned) sizeof (struct r3d_client);
+  r->r[2] = head + wanted * (unsigned) sizeof (struct r3d_client);
+  return 0;
+}
+
 oserror *driver_call (regs *r);
 oserror *
 driver_call (regs *r)
@@ -230,6 +416,8 @@ driver_call (regs *r)
     return ctx_open (r);
   if (r->r[0] == 3)
     return describe (r);
+  if (r->r[0] == 6)
+    return statistics (r);
   unsigned i = r->r[1] - 1;
   if (i >= MAXCTX || !ctx[i].used)
     return ERR (err_gone);
@@ -270,7 +458,8 @@ mod_init (const char *tail, int instance, void *pw)
     return ERR (err_norol3d);
   /* (flags bit 1: may draw in software, ask: reason 3) */
   /* (flags bit 2, 0.06: contexts may share objects: ask, reason 3) */
-  regs r = {{ 0, (unsigned) driver_entry, 0, (unsigned) "Linux3D (Linux's graphics driver)", 2 | 4 }};
+  /* (flags bit 5, 0.07: statistics, reason 6) */
+  regs r = {{ 0, (unsigned) driver_entry, 0, (unsigned) "Linux3D (Linux's graphics driver)", 2 | 4 | 32 }};
   oserror *e = swix_regs (RISC3D_Register, &r);
   if (e)
     return e;				/* RISC3D isn't loaded */

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.
+- **Tests:** `test/rol/statstest.c` (25 checks: v3d, Intel, AMD and devfreq trees; an ended process; a restarted count; a long engine name; a stranger's pid) and `test/rol/l3dtest.c` (21 checks: Linux3D's reason 6 against canned answers, sizes, errors). Not yet run on ROL.
+- **Linux3D:** rol-3d's error text was copied from 3 bytes past the end of its buffer (found by the host build).
+- Counters (reason 7) on ROL would need Mesa's performance-monitor extension in each context: not done.
+
 ## Release 0.34 (28 Nov 2026): !RISC3D 0.13-5: V3DRender 0.47, client 0.13-4
 
 - **V3DRender 0.47** (md5 a7670c5f…): its INTERFACE notes give the QPU counters' ceiling as 2 × cycle-count; new measuring tools (a test-only triangle grid for `*V3DRender scale draw`, kit modes `V3DJob quads` and `csd` with no-ops). No interface change. Only V3DRender and its Licences line differ from 0.13-4.

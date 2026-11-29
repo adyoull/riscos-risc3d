@@ -185,6 +185,7 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     - Leave out what you don't know and clear its flag.
     - Don't wait for the GPU or claim memory: you're called from a SWI, perhaps twice a second.
   - **Programs reach it** through `RISC3D_Statistics` (&5AF87): r0 = 0, r1 → buffer, r2 = size → r2 = size needed, r3 → your name. Error &823D05 if the driver in use doesn't offer it.
+  - **Who gives it:** V3DRender 0.44 on (the Pi 4). Linux3D 0.07 on (RISC OS on Linux), from Linux's own per-process GPU figures through rol-3d 0.21 on (riscos-risc3d 0.24-1): each context's Linux process is a client, the engines are the kernel's names for that GPU (v3d's bin, render, tfu, csd, cache_clean; Intel's render, copy, video, video-enhan; AMD's gfx, compute, dec, enc and so on), there are no jobs counts, and the memory limit is the card's VRAM or the machine's memory. In software Linux3D gives error &823C08.
 - **Performance counters (reason 7):** only if you registered with flags bit 6. They're for !RISC3DStats's counters card, and for anyone profiling.
   - **r1 = 0, list:** r2 = an event number → r0 → its name, r1 → its description (static). Give an error past the last event.
   - **r1 = 1, select:** r2 → r3 event numbers (up to 32; 0 stops).

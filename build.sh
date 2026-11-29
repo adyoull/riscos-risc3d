@@ -95,6 +95,12 @@ gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/estest-host demo/es/estest.c lib/
 gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/gl3test-host demo/gl3/gl3test.c lib/r3d_gl.c -lm -lpthread
 gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/targettest-host demo/target/targettest.c lib/r3d_gl.c -lm -lpthread
 gcc -O2 -Wall -Wextra -DR3D_HOST -Itest/host $I -o out/sharetest-host demo/share/sharetest.c lib/r3d_gl.c -lm -lpthread
+# (0.24-1) rol-3d's GPU figures against fake /proc and /sys trees, and
+# Linux3D's reason 6 against canned answers
+gcc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -o out/statstest-host test/rol/statstest.c
+./out/statstest-host
+gcc -O1 -Wall -Wextra -Werror -no-pie -fno-pie -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Icommon -o out/l3dtest-host test/rol/l3dtest.c
+./out/l3dtest-host
 # the stats panel (lib/r3d_hud.c), with a fake clock, key and statistics
 gcc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Ilib -o out/hudtest-host test/hud/hudtest.c lib/r3d_hud.c
 ./out/hudtest-host

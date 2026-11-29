@@ -65,6 +65,8 @@
 #include "r3d_gl.h"
 #include "r3d_ops.h"
 #include "r3d_shared.h"
+/* (0.21) the GPU's figures for RISC3D_Statistics, on "rol-3d-stats" */
+#include "rol3d_stats.c"
 
 #if defined __aarch64__ || defined __arm__
 #define R3D_PAUSE() __asm__ volatile ("yield")
@@ -73,7 +75,7 @@
 #endif
 #define RO_UID 1000
 #define RO_GID 1000
-#define ROL3D_VERSION "0.20"
+#define ROL3D_VERSION "0.21"
 /* a context's own state: one thread each (shared contexts, 0.20) */
 #define TLS __thread
 /* what the library may send (OP_CONTEXT's reply, word 3): 6 = 0.6's
@@ -3610,6 +3612,18 @@ main (int argc, char **argv)
       close (li);
       li = -1;
     }
+  /* (0.21, and "rol-3d-stats": the GPU's figures for each context's
+     process, for RISC3D_Statistics through Linux3D) */
+  int ls = socket (AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  struct sockaddr_un as = { .sun_family = AF_UNIX };
+  static const char nms[] = "rol-3d-stats";
+  memcpy (as.sun_path + 1, nms, sizeof nms - 1);
+  if (ls >= 0 && (bind (ls, (struct sockaddr *) &as, offsetof (struct sockaddr_un, sun_path) + sizeof nms)
+		  || listen (ls, 8)))
+    {
+      close (ls);
+      ls = -1;
+    }
   /* The display's card (for zero-copy frames: dumb buffers the display
      can show): the one that makes dumb buffers. Opened again as root for
      each connection, so that each context's buffers are its own and go
@@ -3642,9 +3656,43 @@ main (int argc, char **argv)
   signal (SIGPIPE, SIG_IGN);
   for (;;)
     {
-      struct pollfd pf[2] = { { l, POLLIN, 0 }, { li, POLLIN, 0 } };
-      if (poll (pf, li >= 0 ? 2 : 1, -1) < 0)
+      struct pollfd pf[3] = { { l, POLLIN, 0 }, { li, POLLIN, 0 }, { ls, POLLIN, 0 } };	/* (-1s are skipped) */
+      if (poll (pf, 3, -1) < 0)
 	continue;
+      if (ls >= 0 && (pf[2].revents & POLLIN))
+	{
+	  int q = accept4 (ls, 0, 0, SOCK_CLOEXEC);
+	  if (q >= 0)
+	    {
+	      if (!kind[0])
+		probe_kind (g);
+	      static char ans[8192];
+	      if (!strncmp (kind, "software", 8))
+		snprintf (ans, sizeof ans, "%s\n", kind);
+	      else
+		{
+		  /* the render node the contexts use: the first there is, as
+		     gl_start looks */
+		  int minor = 128;
+		  for (int n = 128; n < 132; n++)
+		    {
+		      char sp[64];
+		      snprintf (sp, sizeof sp, "/sys/class/drm/renderD%d", n);
+		      if (access (sp, F_OK) == 0)
+			{
+			  minor = n;
+			  break;
+			}
+		    }
+		  struct timespec t;
+		  clock_gettime (CLOCK_MONOTONIC, &t);
+		  if (rs_answer (ans, sizeof ans, minor, (uint64_t) t.tv_sec * 1000000000u + (uint64_t) t.tv_nsec) < 0)
+		    snprintf (ans, sizeof ans, "rol-3d-stats 1\nend\n");
+		}
+	      if (send (q, ans, strlen (ans) + 1, MSG_NOSIGNAL) < 0) { }
+	      close (q);
+	    }
+	}
       if (li >= 0 && (pf[1].revents & POLLIN))
 	{
 	  int q = accept4 (li, 0, 0, SOCK_CLOEXEC);
@@ -3671,9 +3719,14 @@ main (int argc, char **argv)
 	  logmsg ("rol-3d: zero-copy frames: %s\n", card[0] ? card : "no display card makes buffers (read back only)");
 	}
       int cf = card[0] ? open_card (card) : -1;
-      if (fork () == 0)
+      pid_t kid = fork ();
+      if (kid == 0)
 	{
 	  close (l);
+	  if (li >= 0)
+	    close (li);
+	  if (ls >= 0)
+	    close (ls);
 	  card_fd = cf;
 	  /* each context runs as RISC OS's own Linux user, with the group
 	     that reaches the GPU */
@@ -3685,6 +3738,7 @@ main (int argc, char **argv)
 	  serve (c, 0);
 	  _exit (0);
 	}
+      rs_add_child (kid);		/* (0.21: its figures, for "rol-3d-stats") */
       if (cf >= 0)
 	close (cf);
       close (c);

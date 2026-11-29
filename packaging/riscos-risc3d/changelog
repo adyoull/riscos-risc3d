@@ -1,3 +1,20 @@
+riscos-risc3d (0.24-1) rol; urgency=medium
+
+  * rol-3d 0.21: the GPU's figures for RISC OS's RISC3D_Statistics, so
+    !RISC3DStats and the stats panel in games work on RISC OS on Linux.
+    The main process remembers each context's process and, asked on the
+    abstract socket "rol-3d-stats", reads Linux's own per-process GPU
+    figures for them (DRM fdinfo: time on each of the GPU's engines and
+    the memory held, from the render node's files only), the GPU's clock
+    (devfreq, Intel's gt_act_freq_mhz, AMD's pp_dpm_sclk, or the Pi 5's
+    firmware for v3d), its temperature (its hwmon sensor, else thermal
+    zone 0) and the memory it may use (VRAM, else the machine's). Time of
+    contexts that have ended stays in the totals. In software it says so.
+  * Needs RISC OS's side with Linux3D 0.07 (the PackMan package RISC3D,
+    0.14 on) to be asked; with older ones nothing changes.
+
+ -- Andrew Youll <adyoull@users.noreply.github.com>  Sun, 29 Nov 2026 22:00:00 +0000
+
 riscos-risc3d (0.23-1) rol; urgency=medium
 
   * rol-3d 0.20: contexts that share objects (textures, buffers, programs,

@@ -36,7 +36,13 @@ for m in RISC3D:risc3d Linux3D:linux3d Linux2D:linux2d; do
   ${T}gcc $MC -c -o out/obj/$n.o modules/$n/$c.c
   objs="out/obj/$n-header.o out/obj/$n.o out/obj/cmodule.o"
   ${T}gcc $MC $ML -o out/obj/$n.elf $objs -lgcc
-  ${T}gcc $MC $ML -Wl,--defsym=__link_base=0x10000 -o out/obj/$n-64k.elf $objs -lgcc
+  # (the second link 64 KB up: a copy of module.ld that says so. The
+  # --defsym this used wasn't seen by module.ld's DEFINED(), so both links
+  # were at 0 and the check below compared an image with itself; found by
+  # EtnaRender, 29 Nov 2026)
+  sed 's/^  \. = DEFINED(__link_base) ? __link_base : 0;$/  . = 0x10000;/' common/module.ld > out/obj/module-64k.ld
+  grep -q '^  \. = 0x10000;$' out/obj/module-64k.ld
+  ${T}gcc $MC $(echo "$ML" | sed 's#common/module.ld#out/obj/module-64k.ld#') -o out/obj/$n-64k.elf $objs -lgcc
   ${T}objcopy -O binary out/obj/$n.elf out/obj/$n-0.bin
   ${T}objcopy -O binary out/obj/$n-64k.elf out/obj/$n-1.bin
   python3 -B common/check-pic.py out/obj/$n-0.bin out/obj/$n-1.bin 0x10000 \

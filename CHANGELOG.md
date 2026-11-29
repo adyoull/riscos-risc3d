@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## Release 0.35 (29 Nov 2026): !RISC3D 0.13-6: V3DRender 0.50
+
+- **V3DRender 0.50** (md5 795d1445…): memory claimed ahead and kept between programs (0.48), DRM_IOCTL_RISCOS_RESERVE (0.49), only free pages claimed (0.50). Measured on the owner's Pi by V3DRender. Only V3DRender and its Licences line differ from 0.13-5.
+- **Linux3D stays 0.06 in the zip** (`third/Linux3D/Linux3D-0.06,ffa`, 0.34's) until 0.07 has passed ROL's test; 0.07 and riscos-risc3d 0.24-1 below are in the repository, not in this release.
+
+## Unreleased (not in 0.35)
 
 - **The build's position check was checking nothing** (found by EtnaRender, whose framework came from the same place). The second link's `--defsym=__link_base=0x10000` wasn't seen by `module.ld`'s `DEFINED()`, so both links were at 0 and `check-pic.py` compared each image with itself. The second link now uses a copy of `module.ld` that says `. = 0x10000;`, and `check-pic.py` fails if the images are identical or no GOT word moved. Run for real: RISC3D (34 GOT words moved), Linux3D (25) and Linux2D (22) have no absolute addresses outside the GOT, so the modules shipped so far were sound. The modules themselves are unchanged (RISC3D,ffa is byte for byte 0.13-5's).
 - **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.

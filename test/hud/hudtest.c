@@ -14,6 +14,7 @@ static uint64_t t_ns;
 static int key;
 static const char *var;
 static int stats_on;
+static int no_figures;		/* (0.13-5) a driver without statistics */
 static uint64_t eng_busy[2], mine_busy;
 
 static uint64_t f_now (void) { return t_ns; }
@@ -24,6 +25,11 @@ static uint32_t f_task (void) { return 0x1234; }
 static int
 f_stats (struct r3d_stats *s, int size, const char **drv)
 {
+  if (no_figures)
+    {
+      *drv = "Linux3D (Linux's graphics driver)";
+      return -2;
+    }
   if (!stats_on)
     return -1;
   if (size < (int) (sizeof *s + 2 * sizeof (struct r3d_client)))
@@ -195,6 +201,23 @@ main (void)
   r3d_hud_software (0);
   run (1.2, 16.7, 0, 0);
   CHECK (r3d_hud_image ()->height == gpu_h, "back to the GPU's lines");
+
+  /* (0.13-5) a driver that gives no figures (Linux3D 0.06, V3DRender
+     before 0.44): its name, not "Drawn in software" */
+  r3d_hud_software (0);
+  var = "on"; stats_on = 0; no_figures = 1; r3d_hud_source (&s);
+  run (2, 16.7, 0, 0);
+  int nf_h = r3d_hud_image ()->height;
+  ppm ("out/hud-no-figures.ppm");
+  stats_on = 0; no_figures = 0; r3d_hud_source (&s);
+  run (2, 16.7, 0, 0);
+  int sw_h = r3d_hud_image ()->height;
+  CHECK (nf_h == sw_h + 18, "no figures: one line more than software (%d, %d)", nf_h, sw_h);
+  /* and r3d_hud_software still wins */
+  no_figures = 1; r3d_hud_source (&s); r3d_hud_software (1);
+  run (2, 16.7, 0, 0);
+  CHECK (r3d_hud_image ()->height == sw_h, "software beats no figures (%d)", r3d_hud_image ()->height);
+  no_figures = 0;
 
   printf ("hudtest: %d checks, %d failed\n", checks, fails);
   return fails != 0;

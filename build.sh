@@ -253,6 +253,7 @@ tools/mkclient.sh 0.13
 tools/mkclient.sh 0.13-2
 tools/mkclient.sh 0.13-3
 tools/mkclient.sh 0.13-4
+tools/mkclient.sh 0.13-5
 
 # Configure's plug-in, !RISC3DSetup (release 0.13 on)
 # (1.12 on) linked with crossdev 1.14's UnixLib (5.0.3.12)

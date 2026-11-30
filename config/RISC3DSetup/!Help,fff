@@ -39,6 +39,11 @@ start. Unticked, Ctrl+Shift+H still shows and hides it in any game. It's
 kept in Choices:RISC3D.Settings (*Set RISC3D$HUD on) and applies to
 programs started afterwards.
 
+Driver settings (when the 3D driver has any, with RISC3D 0.14 or later)
+are the driver's own knobs, such as how much memory it keeps ready for
+programs. Type a value and click Set: it's used at once and kept for the
+next start. Leave a field empty for the driver's own default.
+
 Stats opens RISC3D Stats, which shows what the GPU is doing as it
 happens. It's shaded until the Filer has seen !RISC3DStats (it comes with
 RISC3D): open the folder it's in, then click Refresh.

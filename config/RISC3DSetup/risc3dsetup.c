@@ -9,6 +9,9 @@
    moment, as a program would. A DRM device (V3DRender) is drawn with
    Mesa's own driver inside each program, so there it says that.
 
+   1.14: the driver's own settings (RISC3D 0.14's RISC3D_Settings), in a
+   "Driver settings" group: a field (or tick box) each, used at once by
+   Set and kept in Choices:RISC3D.Settings as RISC3D$<driver>$<key>.
    1.13: a Stats button, which opens !RISC3DStats (shaded when the Filer
    hasn't seen it); and the stats panel in games (RISC3D$HUD): a tick
    box and its corner, kept in Choices:RISC3D.Settings.
@@ -99,7 +102,12 @@ static struct
   int has_2d, state_2d;
   char driver_version[16];		/* (1.09) the driver module's version, from its help string */
   char hw_label[8][32], hw_value[8][100];
+  /* (1.14) the driver's settings (RISC3D 0.14's RISC3D_Settings) */
+  int nset;
+  char set_key[8][16], set_label[8][48], set_unit[8][12], set_note[8][60];
+  int set_min[8], set_max[8], set_value[8], set_inuse[8];
 } info;
+#define RISC3D_Settings 0x5AF89		/* (1.14; RISC3D 0.14 on) */
 
 /* --- the window --------------------------------------------------------- */
 
@@ -120,9 +128,12 @@ typedef struct
   const char *help;
 } icon;
 
-#define ICONS 96
+#define ICONS 128
 static icon icons[ICONS];
 static int nicons, i_refresh, i_cancel, i_set, i_load, i_2d = -1, i_stats = -1, i_hud = -1, i_corner[4] = { -1, -1, -1, -1 };
+static int i_setting[8];		/* (1.14) a field or tick box for each driver setting */
+static char set_field[8][12];	/* (1.14) what each field holds */
+static int want_tick[8];		/* (1.14) a tick-box setting, as shown */
 static int want_on;			/* the choice shown */
 static int want_2d;			/* (1.07) desktop 2D on the GPU, as shown */
 static int want_hud, want_corner;	/* (1.13) the stats panel in games (RISC3D$HUD), and its corner */
@@ -247,6 +258,8 @@ static const char
   h_2d[] = "Click to tick or untick. Ticked: the 3D driver does the desktop's window moves, scrolls and plain fills on the GPU. Not ticked: the CPU does them, as usual. Then click Set. (Off unless you turn it on.)",
   h_hud[] = "Click to tick or untick, then click Set. Ticked: games drawing through RISC3D show a panel of figures (frames a second, frame time, how busy the GPU is, memory, clock, temperature) in a corner of their picture, from the start. Not ticked: it's hidden until you press Ctrl+Shift+H, which shows and hides it in any game. It takes effect for programs started afterwards.",
   h_corner[] = "Which corner of the game's picture the stats panel goes in. Then click Set.",
+  h_setting[] = "A setting of the 3D driver in use. Type a new value and click Set: it's used at once and kept for the next start. Leave it empty for the driver's own default (shown after the field).",
+  h_setting_tick[] = "A setting of the 3D driver in use. Click to tick or untick, then click Set: it's used at once and kept for the next start.",
   h_load[] = "Click to tick or untick. Ticked: RISC3D loads a 3D driver, so programs can draw on the GPU. Not ticked: no driver is loaded and programs draw in software, as without RISC3D. Then click Set.";
 
 static void
@@ -322,6 +335,32 @@ build (void)
   value_at (VALUE_X, VALUE_X + 120, y, info.contexts_text, h_contexts);
   y -= ROW;
   y = group_end (y + 8);
+
+  /* (1.14) the driver's own settings (RISC3D_Settings), if it has any */
+  for (int k = 0; k < 8; k++)
+    i_setting[k] = -1;
+  if (info.nset)
+    {
+      y = group (y, "Driver settings");
+      for (int k = 0; k < info.nset; k++)
+	{
+	  int tick = !info.set_unit[k][0] && info.set_min[k] == 0 && info.set_max[k] == 1;
+	  if (tick)
+	    i_setting[k] = option_at (LABEL_X, VALUE_R, y, want_tick[k], info.set_label[k], h_setting_tick);
+	  else
+	    {
+	      label_at (LABEL_X, LABEL_X + LABEL_W + 120, y, info.set_label[k], h_setting);
+	      i_setting[k] = add_icon (VALUE_X + 120, y - 48, VALUE_X + 120 + 160, y,
+				       F_TEXT | F_BORDER | F_VCENTRE | F_FILLED | F_INDIR | (15u << 12) | F_COLOURS (7, 0),
+				       set_field[k], "Pptr_write;A0-9;R7", h_setting);
+	      icons[i_setting[k]].len = (int) sizeof set_field[k];
+	      add_icon (VALUE_X + 120 + 176, y - 48, VALUE_R, y, F_TEXT | F_VCENTRE | F_INDIR | F_COLOURS (7, 1),
+			info.set_note[k], "", h_setting);
+	    }
+	  y -= ROW;
+	}
+      y = group_end (y + 8);
+    }
 
   if (info.nhw)
     {
@@ -860,6 +899,33 @@ find_out (void)
       snprintf (info.contexts_text, sizeof info.contexts_text, "0");
       return;
     }
+  /* (1.14) the driver's settings, if it has any (RISC3D 0.14) */
+  info.nset = 0;
+  for (int k = 0; k < 8; k++)
+    {
+      const char *key = 0, *lab = 0, *unit = 0;
+      int mn, mx, val, use;
+      if (_swix (RISC3D_Settings, _INR (0, 2) | _OUTR (0, 6), 0, 0, k, &key, &lab, &unit, &mn, &mx, &val, &use) || !key)
+	break;
+      int n = info.nset++;
+      snprintf (info.set_key[n], sizeof info.set_key[n], "%s", key);
+      snprintf (info.set_label[n], sizeof info.set_label[n], "%s", lab ? lab : key);
+      snprintf (info.set_unit[n], sizeof info.set_unit[n], "%s", unit ? unit : "");
+      info.set_min[n] = mn, info.set_max[n] = mx, info.set_value[n] = val, info.set_inuse[n] = use;
+      char u[12];
+      snprintf (u, sizeof u, "%s", unit ? unit : "");
+      if (val >= 0)
+	snprintf (info.set_note[n], sizeof info.set_note[n], "%s (%d to %d)", u, mn, mx);
+      else if (use >= 0)
+	snprintf (info.set_note[n], sizeof info.set_note[n], "%s (the driver's default: %d)", u, use);
+      else
+	snprintf (info.set_note[n], sizeof info.set_note[n], "%s (the driver's default)", u);
+      if (val >= 0)
+	snprintf (set_field[n], sizeof set_field[n], "%d", val);
+      else
+	set_field[n][0] = 0;
+      want_tick[n] = (val >= 0 ? val : use) == 1;
+    }
   /* (1.07) the driver's desktop 2D, if it offers it (RISC3D 0.10) */
   {
     int st = 0;
@@ -1002,10 +1068,31 @@ save_choice (int on)
   /* (1.13) and the stats panel, RISC3D$HUD, if it's shown from the start */
   int hud, corner;
   read_hud (&hud, &corner);
-  static char text[300];
+  static char text[1200];
   snprintf (text, sizeof text, "| RISC3D: written by Configure's RISC3D window\n%s\n%s%s%s%s%s%s",
 	    on ? "Unset RISC3D$Off" : "Set RISC3D$Off 1", d2[0] ? "Set RISC3D$2D " : "", d2, d2[0] ? "\n" : "",
 	    hud ? "Set RISC3D$HUD " : "", hud ? (corner ? corner_name[corner] : "on") : "", hud ? "\n" : "");
+  /* (1.14) and the driver's settings: every RISC3D$<driver>$<key> set
+     (RISC3D 0.14 gives them to the driver when it registers). Kept for
+     any driver, not only the one in use, so a machine moved between
+     drivers keeps each one's. */
+  {
+    char name[80], val[24];
+    int ctx = 0;
+    for (;;)
+      {
+	int nlen = 0, type = 0;
+	if (_swix (OS_ReadVarVal, _INR (0, 4) | _OUT (2) | _OUT (3) | _OUT (4), "RISC3D$*$*", val, sizeof val - 1, ctx, 0,
+		   &nlen, &ctx, &type) || !ctx)
+	  break;
+	if (nlen <= 0 || type != 0)
+	  continue;
+	val[nlen] = 0;
+	snprintf (name, sizeof name, "%s", (const char *) ctx);
+	size_t at = strlen (text);
+	snprintf (text + at, sizeof text - at, "Set %s %s\n", name, val);
+      }
+  }
   _swix (OS_File, _INR (0, 1) | _IN (4), 8, "<Choices$Write>.RISC3D", 0);
   return !_swix (OS_File, _INR (0, 2) | _INR (4, 5), 10, "<Choices$Write>.RISC3D.Settings", 0xFEB, text,
 		 text + strlen (text));
@@ -1154,6 +1241,59 @@ main (int argc, char **argv)
 		    _swix (Wimp_SetIconState, _IN (1), blk);
 		  }
 	      }
+	  /* (1.14) a tick-box driver setting */
+	  for (int k = 0; k < info.nset; k++)
+	    if (b[3] == win && i_setting[k] >= 0 && b[4] == i_setting[k] && !info.set_unit[k][0]
+		&& info.set_min[k] == 0 && info.set_max[k] == 1)
+	      {
+		want_tick[k] = !want_tick[k];
+		int blk[4] = { win, i_setting[k], want_tick[k] ? 1 << 21 : 0, 1 << 21 };
+		_swix (Wimp_SetIconState, _IN (1), blk);
+	      }
+	  if (b[3] == win && b[4] == i_set && info.nset)
+	    {
+	      /* (1.14) the driver's settings: used now (RISC3D_Settings) and
+		 kept as RISC3D$<driver>$<key> for the next start */
+	      int changed = 0;
+	      for (int k = 0; k < info.nset; k++)
+		{
+		  int tick = !info.set_unit[k][0] && info.set_min[k] == 0 && info.set_max[k] == 1;
+		  int want = -1;
+		  if (tick)
+		    want = want_tick[k];
+		  else if (set_field[k][0] >= '0' && set_field[k][0] <= '9')
+		    want = atoi (set_field[k]);
+		  if (want == info.set_value[k])
+		    continue;
+		  if (want >= 0 && (want < info.set_min[k] || want > info.set_max[k]))
+		    {
+		      char m[160];
+		      snprintf (m, sizeof m, "%s must be from %d to %d %s.", info.set_label[k], info.set_min[k],
+				info.set_max[k], info.set_unit[k]);
+		      report (m);
+		      continue;
+		    }
+		  _kernel_oserror *e = _swix (RISC3D_Settings, _INR (0, 3), 0, 1, info.set_key[k], want);
+		  if (e)
+		    {
+		      report (e->errmess);
+		      continue;
+		    }
+		  char var[80];
+		  snprintf (var, sizeof var, "RISC3D$%s$%s", info.driver_module, info.set_key[k]);
+		  if (want >= 0)
+		    {
+		      char v[16];
+		      snprintf (v, sizeof v, "%d", want);
+		      _swix (OS_SetVarVal, _INR (0, 4), var, v, (int) strlen (v), 0, 0);
+		    }
+		  else
+		    _swix (OS_SetVarVal, _INR (0, 4), var, 0, -1, 0, 0);
+		  changed = 1;
+		}
+	      if (changed && want_on != info.off && !save_choice (want_on))
+		report ("RISC3D couldn't keep the choice in Choices:RISC3D.Settings: it lasts until the machine next starts.");
+	    }
 	  if (b[3] == win && b[4] == i_set)
 	    {
 	      /* (1.13) the stats panel: RISC3D$HUD now, for programs started

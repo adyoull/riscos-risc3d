@@ -98,6 +98,22 @@
    Bit 6 (0.13 on) = the driver gives performance counters (reason 7),
    for RISC3D_Counters: r0 = 7, r1 = 0 list / 1 select / 2 read, r2, r3
    as RISC3D_Counters (lib/r3d_stats.h); r0-r3 are passed back.
+   Bit 7 (0.14 on) = the driver has settings (reason 8), for
+   RISC3D_Settings and Configure's page: r0 = 8, r1 = 0 describe setting
+   r2 -> r0 -> key (lower-case letters and digits, fixed for ever) or 0
+   past the last, r1 -> label, r2 -> unit ("" with 0..1 is a tick box),
+   r3 minimum, r4 maximum, r5 value set (-1 not set), r6 value in use
+   (-1 not known yet); r1 = 1 set: r2 -> key, r3 = value (-1: the
+   driver's default) -> r0 = the value in use. Values are whole numbers.
+   RISC3D_Settings (0.14 on) r0 = flags (0), r1 = 0 describe setting
+   r2 (-> r0 key or 0 past the last, r1 label, r2 unit, r3 minimum, r4
+   maximum, r5 value set or -1, r6 value in use or -1) / 1 set (r2 ->
+   key, r3 = value or -1 for the driver's default -> r0 value in use).
+   For the driver in use (flags bit 7, entry reason 8, r0-r6 passed
+   back). Error &823D07 if it gives no settings. (0.14) At a driver's
+   registration RISC3D sets each of its settings that has a variable
+   RISC3D$<driver>$<key> (driver: the first word of its name), as
+   Configure's page saves them in Choices:RISC3D.Settings.
    RISC3D_Counters (0.13 on) r0 = flags (0), r1 = 0 list (r2 = event ->
 			 r0 -> name, r1 -> description), 1 select (r2 ->
 			 r3 event numbers, up to 32; 0 stops), 2 read (r2 ->
@@ -169,6 +185,7 @@ ERROR_BLOCK (err_noshare, 0x823D03, "This 3D driver can't share objects between 
 ERROR_BLOCK (err_no2d, 0x823D04, "This 3D driver doesn't do the desktop's 2D on the GPU");
 ERROR_BLOCK (err_nostats, 0x823D05, "This 3D driver doesn't give statistics");
 ERROR_BLOCK (err_nocounters, 0x823D06, "This 3D driver doesn't give performance counters");
+ERROR_BLOCK (err_nosettings, 0x823D07, "This 3D driver has no settings");
 
 static unsigned
 this_task (void)
@@ -345,6 +362,64 @@ look_now (void)
     }
 }
 
+/* (0.14) The driver's saved settings: RISC3D$<driver>$<key>, a whole
+   number (-1: its default), for each setting it lists (reason 8) */
+static int applied_settings;	/* the driver given them (entry), 0 none */
+
+static int
+parse_int (const char *v, int *out)
+{
+  int neg = 0, n = 0, any = 0;
+  while (*v == ' ')
+    v++;
+  if (*v == '-')
+    neg = 1, v++;
+  for (; *v >= '0' && *v <= '9'; v++)
+    n = n * 10 + (*v - '0'), any = 1;
+  while (*v == ' ')
+    v++;
+  if (!any || *v)
+    return 0;
+  *out = neg ? -n : n;
+  return 1;
+}
+
+static void
+apply_settings (void)
+{
+  int b = best_driver ();
+  if (b < 0 || !(drv[b].flags & 128) || applied_settings == (int) drv[b].entry)
+    return;
+  applied_settings = (int) drv[b].entry;
+  for (unsigned i = 0; i < 64; i++)
+    {
+      regs q = {{ 8, 0, i }};
+      if (call_driver (drv[b].entry, drv[b].r12, &q) || !q.r[0])
+	return;
+      const char *key = (const char *) q.r[0];
+      char name[80], v[24];
+      unsigned n = 0;
+      static const char pre[] = "RISC3D$";
+      for (unsigned k = 0; pre[k]; k++)
+	name[n++] = pre[k];
+      for (unsigned k = 0; drv[b].name[k] > ' ' && n < 40; k++)
+	name[n++] = drv[b].name[k];
+      name[n++] = '$';
+      for (unsigned k = 0; key[k] > ' ' && n < sizeof name - 1; k++)
+	name[n++] = key[k];
+      name[n] = 0;
+      regs r = {{ (unsigned) name, (unsigned) v, sizeof v - 1, 0, 0 }};
+      if (swix_regs (OS_ReadVarVal, &r) || (int) r.r[2] <= 0)
+	continue;
+      v[r.r[2]] = 0;
+      int val;
+      if (!parse_int (v, &val))
+	continue;
+      regs set = {{ 8, 1, (unsigned) key, (unsigned) val }};
+      call_driver (drv[b].entry, drv[b].r12, &set);	/* (its error, if any, is dropped: the default stands) */
+    }
+}
+
 /* header.s's callback veneer calls this */
 void
 drivers_callback_c (void)
@@ -352,6 +427,7 @@ drivers_callback_c (void)
   callback_pending = 0;
   find_driver ();
   apply_2d ();
+  apply_settings ();
 }
 
 static int
@@ -411,13 +487,13 @@ mod_swi (unsigned number, regs *r)
 		memset (drv[i].name, 0, sizeof drv[i].name);
 		memcpy (drv[i].name, s, l);
 		drv[i].r12 = r->r[2];
-		drv[i].flags = r->r[4] & 127;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6) */
+		drv[i].flags = r->r[4] & 255;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6; 0.14: bit 7) */
 		drv[i].ioctl = drv[i].flags & 1 ? r->r[5] : 0;
 		drv[i].drm_name = drv[i].flags & 1 ? r->r[6] : 0;
 		drv[i].entry = r->r[1];
-		/* (0.10) its desktop 2D setting, soon after (not inside
-		   its own initialisation) */
-		if ((drv[i].flags & 16) && !callback_pending)
+		/* (0.10) its desktop 2D setting, (0.14) and its saved
+		   settings, soon after (not inside its own initialisation) */
+		if ((drv[i].flags & (16 | 128)) && !callback_pending)
 		  {
 		    regs c = {{ (unsigned) drivers_callback, (unsigned) private_word }};
 		    if (!swix_regs (OS_AddCallBack, &c))
@@ -571,6 +647,24 @@ mod_swi (unsigned number, regs *r)
 	if (e)
 	  return e;
 	r->r[0] = q.r[0], r->r[1] = q.r[1], r->r[2] = q.r[2], r->r[3] = q.r[3];
+	return 0;
+      }
+    case 9:				/* (0.14) Settings */
+      {
+	look_now ();
+	int b = best_driver ();
+	if (r->r[0] || r->r[1] > 1)
+	  return ERR (err_swi);
+	if (b < 0)
+	  return ERR (err_nodriver);
+	if (!(drv[b].flags & 128))
+	  return ERR (err_nosettings);
+	regs q = {{ 8, r->r[1], r->r[2], r->r[3] }};
+	oserror *e = call_driver (drv[b].entry, drv[b].r12, &q);
+	if (e)
+	  return e;
+	for (int k = 0; k < 7; k++)
+	  r->r[k] = q.r[k];
 	return 0;
       }
     }

@@ -97,7 +97,7 @@ your finalisation.
 | r1 | your entry point (section 4) |
 | r2 | the value for r12 when it's called (your private word, or 0) |
 | r3 | → your name, shown by `*RISC3D` (up to 47 characters) |
-| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on); bit 5 = you give statistics (reason 6, RISC3D 0.12 on); bit 6 = you give performance counters (reason 7, RISC3D 0.13 on) |
+| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on); bit 5 = you give statistics (reason 6, RISC3D 0.12 on); bit 6 = you give performance counters (reason 7, RISC3D 0.13 on); bit 7 = you have settings (reason 8, RISC3D 0.14 on) |
 | r5 | DRM device: your ioctl SWI's number |
 | r6 | DRM device: → the name of Mesa's driver for your GPU ("v3d", "etnaviv", ...) |
 
@@ -197,6 +197,13 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     - V3DRender measured (0.46) that the QPU counters are totals over all 8 QPUs: each counts one an instruction issued, and a QPU issues at most once every 4 cycles, so their ceiling is **2 × cycle-count** (V3DRender's correction, measured). Idle counts only while the QPUs have work, and much of their time is in no counter. !RISC3DStats shows them as shares of 2 × cycle-count.
     - Events 7, 8, 18 and 27 read 0 on the Pi 4 (V3DRender, from 0 A.D.'s runs): the GPU may not count them, or Linux's numbering may be wrong for V3D 4.2.
   - **A driver may give fewer events, and a lower limit a select** (VC4Render: 30 events, 16 a select). Use Linux's names where the event is the same, so programs that look events up by name find them. !RISC3DStats leaves out any name the driver doesn't list.
+- **Settings (reason 8):** only if you registered with flags bit 7 (RISC3D 0.14 on: 0.13 kept bits 0-6 only). Your own knobs, shown in Configure's RISC3D page under **Driver settings**, so users set them there and not with your `*` commands in each program's launcher. All values are whole numbers; **-1 means "not set: your own default"**.
+  - **r1 = 0, describe setting r2** (0, 1, 2, ...) → r0 → its key (lower-case letters and digits, 1-15 characters, fixed for ever: it names a saved Choice), r1 → a label of a few words, r2 → the unit shown after the field (`""` with minimum 0 and maximum 1 is shown as a tick box), r3 = minimum, r4 = maximum, r5 = the value set (-1 not set), r6 = the value in use (your default resolved), or -1 if not known yet. **Past the last setting give r0 = 0**, not an error. Strings must stay valid while you're loaded.
+  - **r1 = 1, set:** r2 → key, r3 = value, or -1 for your default again → r0 = the value now in use (or -1). Give an error for an unknown key or a value outside minimum..maximum.
+  - **A setting made before the GPU's first use must stand:** RISC3D applies saved ones when you register (soon after, on a callback), as it does for 2D.
+  - **Saved Choices:** Configure's page keeps each as `Set RISC3D$<driver>$<key> <value>` in Choices:RISC3D.Settings, `<driver>` being the first word of your registered name (`RISC3D$V3DRender$keep`). At registration RISC3D sets each of your settings that has such a variable; with none, nothing is sent.
+  - **Keep live figures out:** what's happening now (memory held, pages claimed) belongs in the statistics (reason 6), not here.
+  - **Programs reach it** through `RISC3D_Settings` (&5AF89): r0 = 0, r1-r3 as above; r0-r6 are passed back. Error &823D07 if the driver in use has no settings.
 - **Hardware:** only if you registered with flags bit 3. Write what you know
   about the GPU itself as lines of `label` TAB `value`, each ended by a
   line feed, then a 0. For example: `GPU` TAB `V3D 4.2, revision 14`,

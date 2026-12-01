@@ -332,6 +332,7 @@ want_2d (void)
 
 static int best_driver (void);
 static int applied_2d;		/* the driver given RISC3D$2D (entry), 0 none */
+static int applied_settings;	/* (0.14) the driver given its saved settings (entry), 0 none */
 
 static void
 apply_2d (void)
@@ -364,7 +365,6 @@ look_now (void)
 
 /* (0.14) The driver's saved settings: RISC3D$<driver>$<key>, a whole
    number (-1: its default), for each setting it lists (reason 8) */
-static int applied_settings;	/* the driver given them (entry), 0 none */
 
 static int
 parse_int (const char *v, int *out)
@@ -452,7 +452,7 @@ mod_swi (unsigned number, regs *r)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
 	  c += ctx[i].used;
-	r->r[0] = 13;
+	r->r[0] = 14;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -512,6 +512,8 @@ mod_swi (unsigned number, regs *r)
 		ctx_close (k);
 	    if (applied_2d == (int) drv[i].entry)
 	      applied_2d = 0;
+	    if (applied_settings == (int) drv[i].entry)
+	      applied_settings = 0;	/* (0.14: a driver reloaded at the same address gets them again) */
 	    drv[i].entry = 0;
 	  }
       return 0;
@@ -698,6 +700,7 @@ mod_init (const char *tail, int instance, void *pw)
   ntried = 0;
   turned_off = 0;
   applied_2d = 0;
+  applied_settings = 0;
   folder[0] = 0;
   memset (drv, 0, sizeof drv);
   memset (ctx, 0, sizeof ctx);

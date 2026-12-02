@@ -452,7 +452,7 @@ mod_swi (unsigned number, regs *r)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
 	  c += ctx[i].used;
-	r->r[0] = 14;
+	r->r[0] = 15;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -727,6 +727,27 @@ mod_final (int fatal)
   return 0;
 }
 
+/* (0.15) hex without leading zeros */
+static void
+write_hex (unsigned v)
+{
+  char b[9];
+  int n = 0;
+  do
+    {
+      unsigned d = v & 15;
+      b[n++] = (char) (d < 10 ? '0' + d : 'A' + d - 10);
+      v >>= 4;
+    }
+  while (v && n < 8);
+  char o[2] = { 0, 0 };
+  while (n)
+    {
+      o[0] = b[--n];
+      write0 (o);
+    }
+}
+
 oserror *
 mod_command (int index, const char *tail, int argc)
 {
@@ -750,11 +771,28 @@ mod_command (int index, const char *tail, int argc)
 	else if (drv[i].flags & 4)
 	  write0 (", contexts can share objects");
 	newline ();
+	if (drv[i].flags & 1)
+	  {
+	    /* (0.15) what RISC3D_Info gives programs for a DRM device */
+	    write0 ("  DRM device: ");
+	    write0 (drv[i].drm_name ? (const char *) drv[i].drm_name : "(no name given)");
+	    write0 (", ioctl SWI &");
+	    write_hex (drv[i].ioctl);
+	    newline ();
+	  }
 	n++;
       }
   if (!n)
     {
       write0 ("No 3D driver is registered");
+      newline ();
+    }
+  else
+    {
+      /* (0.15) the driver RISC3D_Info names to programs now */
+      int b = best_driver ();
+      write0 ("Programs are given: ");
+      write0 (b < 0 ? "none" : drv[b].name);
       newline ();
     }
   if (turned_off)

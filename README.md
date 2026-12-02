@@ -7,10 +7,10 @@ above it, 3D drivers below it. Programs use Mesa as they do now; where a
 driver is registered the drawing is done by the machine's GPU driver, and
 where none is, Mesa draws in software as before.
 
-**Release 0.36, 1 December 2026.** New in 0.27 to 0.36: **!RISC3DStats**, a live
+**Release 0.37, 2 December 2026.** New in 0.27 to 0.37: **!RISC3DStats**, a live
 monitor of what the GPU is doing, with its performance counters, a Stats
 button in Configure's RISC3D page that opens it, a stats panel drawn into
-games' own frames ([docs/HUD.md](docs/HUD.md)), driver settings in Configure's RISC3D page, and V3DRender 0.51. Earlier releases
+games' own frames ([docs/HUD.md](docs/HUD.md)), driver settings in Configure's RISC3D page, and V3DRender 0.54. Earlier releases
 added: Configure's RISC3D page (0.13 to 0.18), switching the desktop's 2D
 on and off there (0.19), the GPU copying 3D frames into windows, scaled if
 need be (0.20 to 0.23), a buffer area that grows to 1 GB as programs need
@@ -33,7 +33,8 @@ drivers (each starts only on the machine it is for: Linux3D on RISC OS on
 Linux; V3DRender on the Raspberry Pi 4, 400 and CM4). Its `!Boot` loads RISC3D
 at start-up and RISC3D loads the first driver in `GPU` that starts, so
 programs need nothing in their `!Run`. `*RISC3D` says which driver is in
-use. On RISC OS on Linux, Linux's side is the Debian package
+use, and (0.15 on) for a DRM device its name and ioctl SWI, and which driver
+programs are given: what `RISC3D_Info` tells them. On RISC OS on Linux, Linux's side is the Debian package
 `riscos-risc3d` (`rol-3d` and Mesa 26.1.6 from trixie-backports), which
 ROL's riscos-support (1.0.0068 on) brings in through Configure's Updates;
 riscos-harddisc (1.0.0064 on) installs the PackMan package.

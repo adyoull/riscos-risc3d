@@ -26,7 +26,7 @@ module_start:
 	.word	flags - module_start
 
 title:	.asciz	"RISC3D"
-help:	.asciz	"RISC3D\t0.14 (30 Nov 2026) 3D driver interface"
+help:	.asciz	"RISC3D\t0.15 (02 Dec 2026) 3D driver interface"
 swi_names:
 	.asciz	"RISC3D\0Info\0Register\0Open\0Close\0Sync\0Describe\0Desktop2D\0Statistics\0Counters\0Settings\0"
 	.align	2

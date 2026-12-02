@@ -1,11 +1,22 @@
 # Changelog
 
-## Unreleased (not in 0.36)
+## Unreleased (not in 0.37)
 
 - **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.
 - **Tests:** `test/rol/statstest.c` (25 checks: v3d, Intel, AMD and devfreq trees; an ended process; a restarted count; a long engine name; a stranger's pid) and `test/rol/l3dtest.c` (21 checks: Linux3D's reason 6 against canned answers, sizes, errors). Not yet run on ROL.
 - **Linux3D:** rol-3d's error text was copied from 3 bytes past the end of its buffer (found by the host build).
 - Counters (reason 7) on ROL would need Mesa's performance-monitor extension in each context: not done.
+
+## Release 0.37 (2 Dec 2026): !RISC3D 0.15-1: V3DRender 0.54, `*RISC3D` names the DRM device
+
+- **V3DRender 0.54** (md5 e558b5cb…), at V3DRender's request:
+  - 0.52: sleeping waits (OS_UpCall 6, for UnixLib's threads), off by default;
+  - 0.53: a poll word per wait (Strada's GPU-painted scrolling with `sleep on`: 23.9 to 56.9 fps), and reason 8 key `sleep`, which Configure's page 1.14 shows as the tick box "Let other threads run during GPU waits";
+  - 0.54: the GPU's page table is made even when no free 4 MB is left, by letting RISC OS move pages in use once, rather than failing. On 2 Dec, after many reloads, that failure sent every program to software for 50 minutes.
+- **`sleep` stays off by default,** as V3DRender asks, until a UnixLib with the UpCall 6 handler and !MesaLibs 20.3.5-27 (libdrm asking again after EINTR) are both released. RISC3D sets nothing for it unless the owner ticks the box.
+- **RISC3D 0.15: `*RISC3D` shows what `RISC3D_Info` gives programs,** at riscos-mesa's and V3DRender's request: for a DRM device a line "DRM device: v3d, ioctl SWI &5AFC3", and after the drivers "Programs are given: <driver>". It would have ruled out the "stale Info" theory on 2 Dec at a glance. RISC3D_Info r0 = 15. No other change.
+- `!RISC3D`'s !Boot and !Run RMEnsure RISC3D 0.15. Linux3D stays 0.06 in the zip. !RISC3DSetup 1.14 and !RISC3DStats 0.11 unchanged.
+- **Checked on the owner's Pi** (nothing using the GPU; 0.14's files kept in `$.Test.Before037`): RISC3D 0.15 loaded under V3DRender 0.54, which registered again; `*RISC3D` printed "DRM device: v3d, ioctl SWI &5AFC3" and "Programs are given: V3DRender (the Pi 4's GPU)"; Configure's page showed V3D 4.2.14.0, the three driver settings with "Let other threads run during GPU waits" unticked, and "RISC3D 0.15, V3DRender 0.54".
 
 ## Release 0.36 (1 Dec 2026): !RISC3D 0.14-1: RISC3D 0.14 (driver settings), V3DRender 0.51, client 0.13-5
 

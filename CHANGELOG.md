@@ -1,11 +1,28 @@
 # Changelog
 
-## Unreleased (not in 0.37)
+## Unreleased (not in 0.38)
 
 - **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.
 - **Tests:** `test/rol/statstest.c` (25 checks: v3d, Intel, AMD and devfreq trees; an ended process; a restarted count; a long engine name; a stranger's pid) and `test/rol/l3dtest.c` (21 checks: Linux3D's reason 6 against canned answers, sizes, errors). Not yet run on ROL.
 - **Linux3D:** rol-3d's error text was copied from 3 bytes past the end of its buffer (found by the host build).
 - Counters (reason 7) on ROL would need Mesa's performance-monitor extension in each context: not done.
+
+## Release 0.38 (5 Dec 2026): !RISC3D 0.15-2: V3DRender 0.59
+
+- **V3DRender 0.59** (md5 b105dcff…), replacing 0.54. V3DRender asked for each of 0.55 to 0.59 in turn:
+  - 0.55: keeps 64 MB of address space, not 256 MB, taken at first use (desktop 2D counts);
+  - 0.56: its GPU waits' OS_UpCall 6 is marked (r2 "V3DR") even with `sleep` off; `*V3DRender requests` counts requests by kind;
+  - 0.57: how busy the GPU was;
+  - 0.58: bin and render overlap counters; a wait inside a wait no longer blocks;
+  - 0.59: published fences (`DRM_IOCTL_RISCOS_FENCES`), so a program can see a finished GPU job without a SWI (riscos-mesa's `V3DM$Fences 1`, 28test16). Also a cache fix for imported memory in the application slot, which makes Multicore's `*MWCProbe` safe for every program.
+- **`sleep` stays off by default:** !MesaLibs 20.3.5-27 is released, but UnixLib's UpCall 6 handler isn't yet. With it on, a program's GPU waits need !MesaLibs 20.3.5-27 or later.
+- **Unchanged:** RISC3D 0.15, !RISC3DSetup 1.14 and !RISC3DStats 0.11. Linux3D stays 0.06 in the zip.
+- **Checked on the owner's Pi** (with his OK; nothing using the GPU; 0.58 kept in `$.Test.Before038`):
+  - 0.59 loaded from `!RISC3D.GPU` and registered again;
+  - desktop 2D came back on (`RISC3D$2D` is set);
+  - Configure's page shows V3D 4.2.14.0 on the GPU and "RISC3D 0.15, V3DRender 0.59";
+  - 0 MMU errors, timeouts and resets.
+- **V3DRender's own Pi test of 0.59** (kit 61) passed, including fences read in user mode for plain and CPU-cached targets.
 
 ## Release 0.37 (2 Dec 2026): !RISC3D 0.15-1: V3DRender 0.54, `*RISC3D` names the DRM device
 

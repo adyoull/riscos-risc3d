@@ -1,13 +1,37 @@
 # Changelog
 
-## Unreleased (not in 0.38)
+## Unreleased (not in 0.39)
 
 - **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.
 - **Tests:** `test/rol/statstest.c` (25 checks: v3d, Intel, AMD and devfreq trees; an ended process; a restarted count; a long engine name; a stranger's pid) and `test/rol/l3dtest.c` (21 checks: Linux3D's reason 6 against canned answers, sizes, errors). Not yet run on ROL.
 - **Linux3D:** rol-3d's error text was copied from 3 bytes past the end of its buffer (found by the host build).
 - Counters (reason 7) on ROL would need Mesa's performance-monitor extension in each context: not done.
 
-## Release 0.38 (5 Dec 2026): !RISC3D 0.15-2: V3DRender 0.59
+## Release 0.39 (11 Dec 2026): !RISC3D 0.15-3: RISC3D 0.15, V3DRender 0.60, driver settings, client 0.13-5
+
+The first release published since 0.34. It gathers everything below: the builds 0.13-6 to 0.15-2 were tested on the owner's Pi and given to other projects, but never published, so they have no tags of their own.
+
+- **In the zip:** RISC3D **0.15**, V3DRender **0.60**, !RISC3DSetup **1.14** and !RISC3DStats 0.11, with Linux3D 0.06. Client library **0.13-5**.
+- **RISC3D 0.14 and 0.15:**
+  - driver settings (`RISC3D_Settings`, &5AF89), shown in Configure's RISC3D page;
+  - `*RISC3D` names the DRM device, its ioctl SWI and the driver programs are given.
+- **V3DRender 0.50 to 0.60:**
+  - memory kept and claimed ahead;
+  - sleeping waits, off by default;
+  - the page table made even in fragmented memory;
+  - 64 MB of address space;
+  - published fences;
+  - imported memory held until the GPU is done with it.
+- **Client 0.13-5:** the stats panel names a driver that gives no figures instead of saying "Drawn in software".
+- **The build's position check** now really checks.
+- **V3DRender 0.60** (md5 ae3ac513…), at V3DRender's handoff of 5 Dec:
+  - closing a file or a GEM_CLOSE of imported memory waits for the GPU jobs still using it (up to 2 s);
+  - no RMA claims inside Service_PagesUnsafe;
+  - that wait is timed by the CPU's counter, not RISC OS's clock.
+  - Its own Pi test (kit 62) passed.
+- **"Let other threads run during GPU waits" stays off by default** in this release. Both its conditions are now met (!MesaLibs 20.3.5-27 on 2 Dec, UnixLib 5.0.3.13 on 11 Dec), so a default of on is the owner's decision for a later release.
+
+### Test build !RISC3D 0.15-2 (5 Dec 2026, not published): V3DRender 0.59
 
 - **V3DRender 0.59** (md5 b105dcff…), replacing 0.54. V3DRender asked for each of 0.55 to 0.59 in turn:
   - 0.55: keeps 64 MB of address space, not 256 MB, taken at first use (desktop 2D counts);
@@ -24,7 +48,7 @@
   - 0 MMU errors, timeouts and resets.
 - **V3DRender's own Pi test of 0.59** (kit 61) passed, including fences read in user mode for plain and CPU-cached targets.
 
-## Release 0.37 (2 Dec 2026): !RISC3D 0.15-1: V3DRender 0.54, `*RISC3D` names the DRM device
+### Test build !RISC3D 0.15-1 (2 Dec 2026, not published): V3DRender 0.54, `*RISC3D` names the DRM device
 
 - **V3DRender 0.54** (md5 e558b5cb…), at V3DRender's request:
   - 0.52: sleeping waits (OS_UpCall 6, for UnixLib's threads), off by default;
@@ -35,7 +59,7 @@
 - `!RISC3D`'s !Boot and !Run RMEnsure RISC3D 0.15. Linux3D stays 0.06 in the zip. !RISC3DSetup 1.14 and !RISC3DStats 0.11 unchanged.
 - **Checked on the owner's Pi** (nothing using the GPU; 0.14's files kept in `$.Test.Before037`): RISC3D 0.15 loaded under V3DRender 0.54, which registered again; `*RISC3D` printed "DRM device: v3d, ioctl SWI &5AFC3" and "Programs are given: V3DRender (the Pi 4's GPU)"; Configure's page showed V3D 4.2.14.0, the three driver settings with "Let other threads run during GPU waits" unticked, and "RISC3D 0.15, V3DRender 0.54".
 
-## Release 0.36 (1 Dec 2026): !RISC3D 0.14-1: RISC3D 0.14 (driver settings), V3DRender 0.51, client 0.13-5
+### Test build !RISC3D 0.14-1 (1 Dec 2026, not published): RISC3D 0.14 (driver settings), V3DRender 0.51, client 0.13-5
 
 - **Checked on the owner's Pi** (RISC3D 0.14 and V3DRender 0.51 loaded from Test, nothing else using the GPU): Configure's page 1.14 shows V3DRender's two settings with their defaults; a saved `RISC3D$V3DRender$keep 48` reached V3DRender when it registered; Set with 16 in "claimed ahead" set it at once and wrote both lines to Choices:RISC3D.Settings; an empty field took it back to the default and out of the file. Afterwards RISC3D 0.13 and V3DRender 0.50 were loaded again and the file deleted.
 - **Two fixes found by that test:** RISC3D forgot a driver had been given its settings only at a full restart, so a driver reloaded at the same address (`*RMReInit V3DRender`) didn't get them: now forgotten when it deregisters, as for 2D. And RISC3D_Info still gave version 13 (the page said "RISC3D 0.13").
@@ -46,7 +70,7 @@
 - **Configure's RISC3D page 1.14:** a **Driver settings** group with a field (or tick box) for each setting the driver lists, showing its default when not set; Set uses them at once and saves them in Choices:RISC3D.Settings. Checked on the owner's Pi with V3DRender 0.51 (above).
 - **The build's position check was checking nothing** (found by EtnaRender, whose framework came from the same place). The second link's `--defsym=__link_base=0x10000` wasn't seen by `module.ld`'s `DEFINED()`, so both links were at 0 and `check-pic.py` compared each image with itself. The second link now uses a copy of `module.ld` that says `. = 0x10000;`, and `check-pic.py` fails if the images are identical or no GOT word moved. Run for real: RISC3D (34 GOT words moved), Linux3D (25) and Linux2D (22) have no absolute addresses outside the GOT, so the modules shipped so far were sound. The modules themselves are unchanged (RISC3D,ffa is byte for byte 0.13-5's).
 
-## Release 0.35 (29 Nov 2026): !RISC3D 0.13-6: V3DRender 0.50
+### Test build !RISC3D 0.13-6 (29 Nov 2026, not published): V3DRender 0.50
 
 - **V3DRender 0.50** (md5 795d1445…): memory claimed ahead and kept between programs (0.48), DRM_IOCTL_RISCOS_RESERVE (0.49), only free pages claimed (0.50). Measured on the owner's Pi by V3DRender. Only V3DRender and its Licences line differ from 0.13-5.
 - **Linux3D stays 0.06 in the zip** (`third/Linux3D/Linux3D-0.06,ffa`, 0.34's) until 0.07 has passed ROL's test; 0.07 and riscos-risc3d 0.24-1 below are in the repository, not in this release.

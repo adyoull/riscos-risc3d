@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased: RISC3D 0.16, the GPU calls (not yet released; waits for V3DRender 0.61)
+
+- **RISC3D 0.16: `RISC3D_Present` (&5AF8A), `RISC3D_Reserve` (&5AF8B) and `RISC3D_Import` (&5AF8C).** These are the owner's choice: the RISC OS extras that aren't part of any GPU's own Linux interface become RISC3D's.
+  - A program calls them with its RISC3D context, and RISC3D calls the driver behind that context with reasons 9, 10 and 11 and the driver's file.
+  - Each driver does them its own way: V3DRender's TFU and render jobs, EtnaRender's resolve engine, VC4Render's own. So EGL needn't know which GPU it's on.
+  - **Results** are 0 or a negative errno, as the drivers' 'R' ioctls give them, with V clear.
+  - **-ENOTTY** comes from RISC3D itself when the driver isn't a DRM device or didn't register with flags bit 8. RISC3D now keeps flags bits 0–8.
+  - **&823D02** if r0 isn't a context.
+  - Agreed by handoff on 13 Dec with EtnaRender (who proposed it), V3DRender, VC4Render and riscos-mesa:
+    - the 64-byte `struct r3d_present`, word 60 `fence` for drivers without sync objects;
+    - layouts 0–8 (linear, V3D UIF and its XOR form, VC4 T and LT, Vivante tiled, supertiled and split), 9 kept for PanRender.
+  - RISC3D_Info r0 = 16. !RISC3D's !Boot and !Run RMEnsure RISC3D 0.16.
+- **Client library 0.14:** `lib/r3d_gpu.h` (header only): the block, the layouts and flags, and `r3d_present`, `r3d_reserve` and `r3d_import`. On a RISC3D older than 0.16 they give -ENOTTY, from its "SWI not known", so EGL can always try them.
+- **DRIVER-GUIDE:**
+  - flags bit 8;
+  - reasons 9–11 in the table, and a section with the layouts and who answers what (V3DRender 0.61, EtnaRender 0.06, VC4Render 0.07);
+  - the checklist line.
+- **README:** the three SWIs.
+- **gputest** (`test/gpu/gputest.c`), for the Pi: opens a context and tries each call in its harmless form. With V3DRender 0.61 the present check gives 0; with 0.60, -ENOTTY. A bad context gives -EBADF.
+- **build.sh in a fresh clone:**
+  - only the current release's zip (`RELEASE_ZIP`) is made. Earlier kits stay listed as a record, kept if `out/` has them, and never remade from today's files.
+  - It stops if `RELEASE_ZIP` wasn't made.
+  - A build from a fresh clone of v0.39 gave the released module byte for byte (md5 93bd605f…).
+
 ## Unreleased (not in 0.39)
 
 - **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.

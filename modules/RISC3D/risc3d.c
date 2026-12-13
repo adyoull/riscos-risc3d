@@ -452,7 +452,7 @@ mod_swi (unsigned number, regs *r)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
 	  c += ctx[i].used;
-	r->r[0] = 15;
+	r->r[0] = 16;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -487,7 +487,7 @@ mod_swi (unsigned number, regs *r)
 		memset (drv[i].name, 0, sizeof drv[i].name);
 		memcpy (drv[i].name, s, l);
 		drv[i].r12 = r->r[2];
-		drv[i].flags = r->r[4] & 255;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6; 0.14: bit 7) */
+		drv[i].flags = r->r[4] & 511;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6; 0.14: bit 7; 0.16: bit 8) */
 		drv[i].ioctl = drv[i].flags & 1 ? r->r[5] : 0;
 		drv[i].drm_name = drv[i].flags & 1 ? r->r[6] : 0;
 		drv[i].entry = r->r[1];
@@ -667,6 +667,35 @@ mod_swi (unsigned number, regs *r)
 	  return e;
 	for (int k = 0; k < 7; k++)
 	  r->r[k] = q.r[k];
+	return 0;
+      }
+    case 10:				/* (0.16) Present: r0 = context, r1 -> struct r3d_present */
+    case 11:				/* (0.16) Reserve: r0 = context, r1 = bytes, r2 = flags */
+    case 12:				/* (0.16) Import: r0 = context, r1 = address, r2 = size, r3 = flags */
+      {
+	/* The program's RISC3D context names the driver and its file; the
+	   driver answers reason 9, 10 or 11 with 0 or a negative errno in
+	   r0 (V clear), as its own 'R' ioctls do. A driver without flags
+	   bit 8, or one that isn't a DRM device, doesn't offer them:
+	   -ENOTTY, so a program can always try and fall back. */
+	unsigned i = r->r[0] - 1;
+	if (i >= MAXCTX || !ctx[i].used)
+	  return ERR (err_handle);
+	int d = ctx[i].driver;
+	if (!drv[d].entry || (drv[d].flags & (1 | 256)) != (1 | 256))
+	  {
+	    r->r[0] = (unsigned) -25;	/* -ENOTTY */
+	    return 0;
+	  }
+	regs q = {{ number - 1, ctx[i].handle, r->r[1], r->r[2], r->r[3] }};
+	oserror *e = call_driver (drv[d].entry, drv[d].r12, &q);
+	if (e)
+	  return e;
+	r->r[0] = q.r[0];
+	if (number == 11)
+	  r->r[1] = q.r[1];
+	else if (number == 12)
+	  r->r[1] = q.r[1], r->r[2] = q.r[2];
 	return 0;
       }
     }

@@ -59,6 +59,10 @@ rm -f out/libRISC3D.a; ${T}ar rcs out/libRISC3D.a out/obj/r3d_gl.o out/obj/r3d_h
 ${T}gcc $AC $I -static -o out/obj/hudrun.elf demo/hud/hudrun.c out/libRISC3D.a -lm
 ${T}strip out/obj/hudrun.elf
 "${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/hudrun.elf "out/hudrun,ff8" >/dev/null
+# (0.16) gputest: RISC3D's GPU calls (present, reserve, import) on the Pi
+${T}gcc $AC $I -static -o out/obj/gputest.elf test/gpu/gputest.c
+${T}strip out/obj/gputest.elf
+"${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/gputest.elf "out/gputest,ff8" >/dev/null
 ${T}gcc $AC $I -Idemo/test -static -o out/obj/r3dtest.elf demo/test/r3dtest.c out/libRISC3D.a -lm
 ${T}strip out/obj/r3dtest.elf
 "${RISCOS_TOOLCHAIN}/bin/elf2aif" -e out/obj/r3dtest.elf "out/r3dtest,ff8" >/dev/null
@@ -142,7 +146,17 @@ tools/mkdeb.sh >/dev/null
 
 # kits and releases: one already made is delivered and kept, never made
 # again (a change gets a new version)
-kit () { if [ -e "$1" ]; then echo "kept $1"; else python3 tools/mkkit.py "$@"; fi; }
+# kit ZIP FOLDER FILES...: only the current release's zip (RELEASE_ZIP) is
+# made. Earlier kits are listed below as a record of what each held; they
+# are kept if out/ still has them, and never remade, since their inputs
+# (the module, V3DRender) have moved on since.
+RELEASE_ZIP=${RELEASE_ZIP:-out/RISC3D-0.16-1.zip}
+kit ()
+{
+  if [ -e "$1" ]; then echo "kept $1"; return; fi
+  if [ "$1" != "$RELEASE_ZIP" ]; then echo "not remade: $1 (an earlier release's)"; return; fi
+  python3 tools/mkkit.py "$@"
+}
 
 # the Pi test kit: a zip for RISC OS, with file types
 # (the package as delivered, if there is a copy: KIT_DEB)
@@ -254,6 +268,7 @@ tools/mkclient.sh 0.13-2
 tools/mkclient.sh 0.13-3
 tools/mkclient.sh 0.13-4
 tools/mkclient.sh 0.13-5
+tools/mkclient.sh 0.14
 
 # Configure's plug-in, !RISC3DSetup (release 0.13 on)
 # (1.12 on) linked with crossdev 1.14's UnixLib (5.0.3.12)
@@ -746,3 +761,21 @@ kit out/RISC3D-0.15-3.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
   "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
   "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
   "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
+# !RISC3D 0.16-1 (not yet released): RISC3D 0.16, the GPU calls present,
+# reserve and import (reasons 9-11); V3DRender until 0.61 arrives: 0.60. Linux3D stays 0.06 until ROL's test
+kit out/RISC3D-0.16-1.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
+  "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
+[ -e "$RELEASE_ZIP" ] || { echo "build.sh: $RELEASE_ZIP wasn't made" >&2; exit 1; }

@@ -7,6 +7,14 @@
 - **Linux3D:** rol-3d's error text was copied from 3 bytes past the end of its buffer (found by the host build).
 - Counters (reason 7) on ROL would need Mesa's performance-monitor extension in each context: not done.
 
+## After 0.43 (14 Dec 2026): screenshots of the ARMX6 (documents only)
+
+- **Two pictures** in `docs/images/`, taken on the owner's ARMX6 at 21:51:
+  - ClassiCube drawn by the GC2000, with Configure's RISC3D page and RISC3D Stats (`risc3d-armx6-classicube-gc2000-1280.jpg`);
+  - SolveSpace, whose Property Browser gives the renderer as Vivante GC2000 rev 5108 (`risc3d-armx6-solvespace-gc2000-1280.jpg`).
+- **Where they're used:** README's "Where it runs" shows the first. The 0.43 release notes show both, for the GitHub release's text (`gh release edit`), and they also list SolveSpace among the programs that run.
+- **No change to any program or package,** and no new tag.
+
 ## Release 0.43 (14 Dec 2026): !RISC3D 0.16-4: RISC3D 0.16 (the GPU calls), EtnaRender 0.17 (the i.MX6), V3DRender 0.61, !RISC3DStats 0.12, client 0.14-1
 
 The first release published since 0.39. It includes the test builds 0.16-1 to 0.16-3 (13 and 14 Dec, prepared as 0.40 to 0.42), which were never published and so have no tags of their own.

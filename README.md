@@ -153,6 +153,9 @@ RISC3D's client library (`lib/`, `proto/`) is released as
 
 ### Where it runs
 
+<img src="docs/images/risc3d-armx6-classicube-gc2000-1280.jpg" alt="ClassiCube on R-Comp's ARMX6, drawn by its Vivante GC2000, with Configure's RISC3D page and RISC3D Stats" width="640">
+
+
 | System | Driver | GPU (drivers) | Tested |
 |---|---|---|---|
 | Native RISC OS, Raspberry Pi 4 / 400 / CM4 | V3DRender | V3D 4.2 (Mesa's v3d in riscos-mesa) | Yes |

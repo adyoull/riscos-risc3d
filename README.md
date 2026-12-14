@@ -7,16 +7,17 @@ above it, 3D drivers below it. Programs use Mesa as they do now; where a
 driver is registered the drawing is done by the machine's GPU driver, and
 where none is, Mesa draws in software as before.
 
-**Release 0.39, 11 December 2026.** New in 0.27 to 0.39: **!RISC3DStats**, a live
+**Release 0.43, 14 December 2026.** New in 0.27 to 0.43: **!RISC3DStats**, a live
 monitor of what the GPU is doing, with its performance counters, a Stats
 button in Configure's RISC3D page that opens it, a stats panel drawn into
-games' own frames ([docs/HUD.md](docs/HUD.md)), driver settings in Configure's RISC3D page, and V3DRender 0.60. Earlier releases
+games' own frames ([docs/HUD.md](docs/HUD.md)), driver settings in Configure's RISC3D page, and V3DRender 0.61. Earlier releases
 added: Configure's RISC3D page (0.13 to 0.18), switching the desktop's 2D
 on and off there (0.19), the GPU copying 3D frames into windows, scaled if
 need be (0.20 to 0.23), a buffer area that grows to 1 GB as programs need
 it (0.25), and `RISC3D_Statistics` for monitors (0.26).
 It draws on the GPU:
 - on native RISC OS on a Raspberry Pi 4, through V3DRender;
+- on native RISC OS on an i.MX6 (R-Comp's ARMX6), through EtnaRender (0.43 on);
 - on RISC OS on Linux, through Linux3D, on whatever GPU Linux drives. So
   far that's the Pi 4 and the Windows Dev Kit 2023.
 
@@ -30,7 +31,7 @@ Linux3D &823C00) are allocated by RISC OS Allocations, from release
 RISC3D is the PackMan package **RISC3D** on every system: `!RISC3D` in
 `!Boot.Resources`, holding the RISC3D module and a folder `GPU` with the
 drivers (each starts only on the machine it is for: Linux3D on RISC OS on
-Linux; V3DRender on the Raspberry Pi 4, 400 and CM4). Its `!Boot` loads RISC3D
+Linux; V3DRender on the Raspberry Pi 4, 400 and CM4; EtnaRender on the i.MX6). Its `!Boot` loads RISC3D
 at start-up and RISC3D loads the first driver in `GPU` that starts, so
 programs need nothing in their `!Run`. `*RISC3D` says which driver is in
 use, and (0.15 on) for a DRM device its name and ioctl SWI, and which driver
@@ -159,7 +160,7 @@ RISC3D's client library (`lib/`, `proto/`) is released as
 | RISC OS on Linux, Windows Dev Kit 2023 | Linux3D | Adreno 690 (Linux's msm, Mesa's freedreno) | Yes (Chris Gransden) |
 | RISC OS on Linux, Pinebook Pro | Linux3D | Mali-T860 (Linux's panfrost, Mesa's panfrost) | Not yet |
 | RISC OS on Linux, Pinebook | Linux3D | Mali-400 (Linux's lima, Mesa's lima): OpenGL ES 2.0 class | Not yet |
-| Native RISC OS, i.MX6 (Wandboard, ARMX6) | EtnaRender (not yet in `GPU`) | Vivante GC2000/GC880 (Mesa's etnaviv, not yet in riscos-mesa) | Not yet: built and simulated only |
+| Native RISC OS, i.MX6 (R-Comp ARMX6, Wandboard) | EtnaRender (0.43 on) | Vivante GC2000/GC880 (Mesa's etnaviv in riscos-mesa) | Yes, on the owner's ARMX6 (GC2000); its SWIs are provisional until RISC OS Allocations reply |
 | Anything else | none | Mesa draws in software, as before | |
 
 - **RISC OS on Linux** uses Debian's Mesa 26.1.6 from trixie-backports,

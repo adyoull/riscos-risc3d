@@ -15,6 +15,14 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.12 (13 Dec 2026): counter sets for the GPU in use, chosen by
+   RISC3D_Info's DRM name: V3D's four, or six for Vivante's GPUs
+   (EtnaRender's suggestions: Load, Pixels, Shaders, Textures, Memory,
+   Geometry), with friendly names and Vivante's 8-byte units shown as
+   bytes. The driver is looked at again at every sample, so one loaded
+   after the window opened (with counters where the last had none) is
+   picked up, and the set buttons change with it. The buttons wrap onto
+   a second row if they don't fit.
    0.11 (28 Nov 2026): the QPU shares are of 2 x GPU cycles, what all 8
    QPUs can issue (V3DRender's correction: a QPU issues once every 4
    cycles); and on V3DRender, the two events found to read 0 on the Pi 4
@@ -60,7 +68,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.11 (28 Nov 2026)"
+#define VERSION "0.12 (13 Dec 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -238,7 +246,7 @@ sample (void)
 /* Sets of events, by the driver's names (Linux's v3d_perfmon.c for V3D
    4.2); a name the driver doesn't list is left out. */
 struct cset { const char *name, *hint; const char *events[8]; };
-static const struct cset csets[] = {
+static const struct cset csets_v3d[] = {
   { "Shaders", "where the shader cores' (QPUs') time goes",
     { "cycle-count", "QPU-total-active-clk-cycles-fragment-shading",
       "QPU-total-active-clk-cycles-vertex-coord-shading", "QPU-total-clk-cycles-waiting-TMU",
@@ -257,7 +265,33 @@ static const struct cset csets[] = {
       "PTB-primitives-need-clipping", "CLE-bin-thread-active-cycles",
       "CLE-render-thread-active-cycles", 0 } },
 };
-#define NSETS ((int) (sizeof csets / sizeof csets[0]))
+/* (0.12) Vivante GC cores (EtnaRender: Linux's etnaviv_perfmon.c names,
+   "DOMAIN-SIGNAL"), EtnaRender's suggested sets. HI-IDLE_CYCLES is left
+   out: on the GC2000 it's a second total-cycles register, not idle. */
+static const struct cset csets_viv[] = {
+  { "Load", "the GPU's cycles and the shaders' share",
+    { "HI-TOTAL_CYCLES", "SH-SHADER_CYCLES", 0 } },
+  { "Pixels", "quads in, early Z, pixels drawn and killed",
+    { "RA-TOTAL_QUAD_COUNT", "RA-VALID_QUAD_COUNT_AFTER_EARLY_Z", "RA-CULLED_QUAD_COUNT",
+      "PE-PIXEL_COUNT_DRAWN_BY_COLOR_PIPE", "PE-PIXEL_COUNT_KILLED_BY_DEPTH_PIPE",
+      "PE-PIXEL_COUNT_KILLED_BY_COLOR_PIPE", 0 } },
+  { "Shaders", "instructions for pixels and vertices",
+    { "SH-PS_INST_COUNTER", "SH-RENDERED_PIXEL_COUNTER", "SH-VS_INST_COUNTER",
+      "SH-RENDERED_VERTICE_COUNTER", 0 } },
+  { "Textures", "texture requests and the cache",
+    { "TX-TOTAL_TEXTURE_REQUESTS", "TX-CACHE_MISS_COUNT", "TX-CACHE_HIT_TEXEL_COUNT",
+      "TX-CACHE_MISS_TEXEL_COUNT", 0 } },
+  { "Memory", "bytes read and written, and stalls",
+    { "HI-TOTAL_CYCLES", "HI-TOTAL_READ_BYTES8", "HI-TOTAL_WRITE_BYTES8",
+      "HI-AXI_CYCLES_READ_REQUEST_STALLED", "HI-AXI_CYCLES_WRITE_REQUEST_STALLED", 0 } },
+  { "Geometry", "primitives in, culled, rejected",
+    { "PA-INPUT_PRIM_COUNTER", "PA-CULLED_COUNTER", "PA-TRIVIAL_REJECTED_COUNTER",
+      "SE-CULLED_TRIANGLE_COUNT", 0 } },
+};
+static const struct cset *csets = csets_v3d;
+static int NSETS = (int) (sizeof csets_v3d / sizeof csets_v3d[0]);
+static int viv;				/* (0.12) the GPU is a Vivante (DRM name "etnaviv") */
+#define MAXSETS 6
 #define NQPU 8				/* V3D 4.2 on the Pi 4: 2 slices of 4 */
 
 static int my_task;
@@ -280,6 +314,7 @@ dlog (const char *fmt, ...)
   fclose (o);
 }
 static int cset = -1;			/* the set being counted, or -1 */
+static int force_redraw;		/* (0.12) the buttons changed without a click: redraw it all */
 static int have_counters = -1;		/* the driver gives them: -1 not known yet */
 static char counters_problem[120];
 static int nev;
@@ -364,6 +399,32 @@ counters_sample (void)
 	}
       return;
     }
+  /* (0.12) the driver may have changed since the last look (one loaded
+     later, with counters where the last had none, or another GPU): look
+     every sample, and start again when it has */
+  {
+    const char *dn = 0, *drm = 0;
+    unsigned fl = 0;
+    static char last[96] = "?";
+    char now[96];
+    if (_swix (RISC3D_Info, _OUTR (3, 4) | _OUT (6), &dn, &fl, &drm))
+      dn = 0, drm = 0;
+    snprintf (now, sizeof now, "%s|%s", dn ? dn : "", drm ? drm : "");
+    if (strcmp (now, last))
+      {
+	dlog ("driver now %s (was %s)", now, last);
+	snprintf (last, sizeof last, "%s", now);
+	viv = drm && !strcmp (drm, "etnaviv");
+	csets = viv ? csets_viv : csets_v3d;
+	NSETS = viv ? (int) (sizeof csets_viv / sizeof csets_viv[0]) : (int) (sizeof csets_v3d / sizeof csets_v3d[0]);
+	have_counters = -1;
+	cset = -1;
+	nev = 0;
+	cprev_ok = 0;
+	counters_problem[0] = 0;
+	force_redraw = 1;
+      }
+  }
   if (have_counters < 0)
     {
       const char *nm = 0, *desc = 0;
@@ -381,9 +442,14 @@ counters_sample (void)
     return;
   if (ccur.task != (unsigned) my_task || ccur.count != (unsigned) nev)
     {
-      snprintf (counters_problem, sizeof counters_problem, "Another program has chosen the counters: choose a set to take them back.");
+      /* (0.12) no selection at all: the driver was reloaded (or stopped
+	 them), not another program */
+      snprintf (counters_problem, sizeof counters_problem, "%s",
+		ccur.count == 0 ? "Counting stopped (the driver was restarted): choose a set to start again."
+		: "Another program has chosen the counters: choose a set to take them back.");
       cset = -1;
       nev = 0;
+      force_redraw = 1;
       return;
     }
   if (cprev_ok && ccur.now_ns > cprev.now_ns)
@@ -393,7 +459,7 @@ counters_sample (void)
       for (int i = 0; i < nev; i++)
 	{
 	  ev_rate[i] = ccur.values[i] >= cprev.values[i] ? (double) (ccur.values[i] - cprev.values[i]) / dt : 0;
-	  if (!strcmp (ev_name[i], "cycle-count"))
+	  if (!strcmp (ev_name[i], "cycle-count") || !strcmp (ev_name[i], "HI-TOTAL_CYCLES"))
 	    cycles_rate = ev_rate[i];
 	}
     }
@@ -431,6 +497,31 @@ event_label (const char *n, int *qpu_time)
     { "PTB-primitives-need-clipping", "Clipped", 0 },
     { "CLE-bin-thread-active-cycles", "Binning (cycles)", 0 },
     { "CLE-render-thread-active-cycles", "Rendering (cycles)", 0 },
+    /* (0.12) Vivante */
+    { "HI-TOTAL_CYCLES", "GPU cycles", 0 },
+    { "SH-SHADER_CYCLES", "Shader cycles", 0 },
+    { "RA-TOTAL_QUAD_COUNT", "Pixel quads in", 0 },
+    { "RA-VALID_QUAD_COUNT_AFTER_EARLY_Z", "Passed early Z", 0 },
+    { "RA-CULLED_QUAD_COUNT", "Culled quads", 0 },
+    { "PE-PIXEL_COUNT_DRAWN_BY_COLOR_PIPE", "Pixels drawn", 0 },
+    { "PE-PIXEL_COUNT_KILLED_BY_DEPTH_PIPE", "Killed by depth", 0 },
+    { "PE-PIXEL_COUNT_KILLED_BY_COLOR_PIPE", "Killed by colour", 0 },
+    { "SH-PS_INST_COUNTER", "Pixel shader instructions", 0 },
+    { "SH-RENDERED_PIXEL_COUNTER", "Pixels shaded", 0 },
+    { "SH-VS_INST_COUNTER", "Vertex shader instructions", 0 },
+    { "SH-RENDERED_VERTICE_COUNTER", "Vertices shaded", 0 },
+    { "TX-TOTAL_TEXTURE_REQUESTS", "Texture requests", 0 },
+    { "TX-CACHE_MISS_COUNT", "Texture cache misses", 0 },
+    { "TX-CACHE_HIT_TEXEL_COUNT", "Texels from the cache", 0 },
+    { "TX-CACHE_MISS_TEXEL_COUNT", "Texels missed", 0 },
+    { "HI-TOTAL_READ_BYTES8", "Read from memory", 0 },
+    { "HI-TOTAL_WRITE_BYTES8", "Written to memory", 0 },
+    { "HI-AXI_CYCLES_READ_REQUEST_STALLED", "Reads stalled (cycles)", 0 },
+    { "HI-AXI_CYCLES_WRITE_REQUEST_STALLED", "Writes stalled (cycles)", 0 },
+    { "PA-INPUT_PRIM_COUNTER", "Primitives in", 0 },
+    { "PA-CULLED_COUNTER", "Culled", 0 },
+    { "PA-TRIVIAL_REJECTED_COUNTER", "Rejected", 0 },
+    { "SE-CULLED_TRIANGLE_COUNT", "Triangles culled", 0 },
   };
   for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++)
     if (!strcmp (t[i].ev, n))
@@ -455,6 +546,7 @@ static int WIN_H = 1220;
 #define LINE 44				/* a line of desktop text */
 
 static int nev_shown (void) { return nev; }
+static int chip_rows = 1;		/* (0.12) rows of set buttons */
 #define QPU_ISSUE 2			/* (0.11) what 8 QPUs can issue a GPU cycle: each
 					   issues once every 4 cycles (V3DRender, measured) */
 
@@ -462,7 +554,7 @@ static int
 counters_height (void)
 {
   /* (0.10) the Shaders set has a line saying what its shares are of */
-  return 50 + 56 + (nev_shown () ? nev_shown () * LINE : LINE) + (cset == 0 && nev ? LINE : 0) + 20;
+  return 50 + 56 * chip_rows + (nev_shown () ? nev_shown () * LINE : LINE) + (cset == 0 && nev && !viv ? LINE : 0) + 20;
 }
 
 static int
@@ -499,7 +591,7 @@ engine_rgb (int k)
 }
 
 static int ox, oy;			/* screen position of the work area's origin */
-static int chip_x0[8], chip_x1[8], chip_y0, chip_y1;	/* the counters' radio buttons, work area */
+static int chip_x0[MAXSETS + 1], chip_x1[MAXSETS + 1], chip_y0[MAXSETS + 1], chip_y1[MAXSETS + 1];	/* (0.12) a row each */	/* the counters' radio buttons, work area */
 
 static void
 gcol (unsigned colour)
@@ -800,13 +892,19 @@ redraw_contents (void)
   box (x0, y - h, x1, y, "Counters");
   {
     int rx = x0 + 32, ry = y - 50 - 34;
+    chip_rows = 1;
     for (int k = -1; k < NSETS; k++)
       {
 	const char *nm = k < 0 ? "Off" : csets[k].name;
+	if (rx + 48 + width (nm) > x1 - 32)	/* (0.12) wrap */
+	  {
+	    rx = x0 + 32, ry -= 56;
+	    chip_rows++;
+	  }
 	radio (rx, ry - 6, k == cset);
 	say (rx + 48, ry, C_BLACK, nm);
 	int w = 48 + width (nm);
-	chip_x0[k + 1] = rx, chip_x1[k + 1] = rx + w, chip_y0 = ry - 10, chip_y1 = ry + 34;
+	chip_x0[k + 1] = rx, chip_x1[k + 1] = rx + w, chip_y0[k + 1] = ry - 10, chip_y1[k + 1] = ry + 34;
 	rx += w + 40;
       }
     ry -= 56;
@@ -838,6 +936,9 @@ redraw_contents (void)
 	    && (!strcmp (ev_name[i], "QPU-total-clk-cycles-waiting-scoreboard")
 		|| !strcmp (ev_name[i], "TLB-quads-with-zero-coverage")))
 	  lab = !strcmp (ev_name[i], "TLB-quads-with-zero-coverage") ? "No coverage (not counted)" : "Tile buffer (not counted)";
+	/* (0.12) EtnaRender: it reads 0 on the GC2000 in every test so far */
+	if (viv && !strcmp (ev_name[i], "SH-SHADER_CYCLES") && ev_rate[i] == 0)
+	  lab = "Shader cycles (reads 0 so far)";
 	say (x0 + 32, ry, C_BLACK, lab);
 	double v = ev_rate[i], pct = -1;
 	/* (0.10, 0.11) QPU time: of what all 8 QPUs can issue, 2 x GPU
@@ -857,8 +958,18 @@ redraw_contents (void)
 	  pct = v * 100.0 / l2_all;
 	else if (!strncmp (ev_name[i], "TLB-", 4) && quads_in > 0)
 	  pct = v * 100.0 / quads_in;
+	/* (0.12) Vivante: the shaders' share of the GPU's cycles, and its
+	   8-byte units as bytes */
+	if (viv && !strcmp (ev_name[i], "SH-SHADER_CYCLES") && cycles_rate > 0)
+	  pct = v * 100.0 / cycles_rate, pct = pct > 100 ? 100 : pct;
+	int bytes = viv && (strstr (ev_name[i], "BYTES8") || strstr (ev_name[i], "8B"));
+	if (bytes)
+	  v *= 8;
 	char vb[64];
-	if (v >= 1e9)
+	if (bytes)
+	  snprintf (vb, sizeof vb, v >= 1e9 ? "%.2f GB/s" : v >= 1e6 ? "%.1f MB/s" : "%.1f KB/s",
+		    v >= 1e9 ? v / 1e9 : v >= 1e6 ? v / 1e6 : v / 1e3);
+	else if (v >= 1e9)
 	  snprintf (vb, sizeof vb, "%.2f G/s", v / 1e9);
 	else if (v >= 1e6)
 	  snprintf (vb, sizeof vb, "%.1f M/s", v / 1e6);
@@ -875,7 +986,7 @@ redraw_contents (void)
 	  }
 	say_right (x1 - 32, ry, C_BLACK, vb);
       }
-    if (cset == 0 && nev)
+    if (cset == 0 && nev && !viv)
       say (x0 + 32, ry, C_DARK, cycles_rate > 0 ? "Shares are of what all 8 QPUs can issue (2 x GPU cycles)."
 				   : "Shares are of the QPU time counted.");
   }
@@ -1125,7 +1236,13 @@ main (void)
 		_swix (Wimp_ForceRedraw, _INR (0, 2), win, 0x4B534154, 3);	/* the title bar */
 	      }
 	    fit_height ();
-	    refresh ();
+	    if (force_redraw)		/* (0.12) */
+	      {
+		force_redraw = 0;
+		_swix (Wimp_ForceRedraw, _INR (0, 4), win, 0, -WIN_H, WIN_W, 0);
+	      }
+	    else
+	      refresh ();
 	    break;
 	  }
 	case 1:
@@ -1141,10 +1258,9 @@ main (void)
 	      int st[9] = { win };
 	      _swix (Wimp_GetWindowState, _IN (1), st);
 	      int wx = b[0] - (st[1] - st[5]), wy = b[1] - (st[4] - st[6]);
-	      dlog ("  work area %d,%d; chips y %d..%d, x %d..%d", wx, wy, chip_y0, chip_y1, chip_x0[0], chip_x1[NSETS]);
-	      if (wy >= chip_y0 && wy <= chip_y1)
+	      dlog ("  work area %d,%d; chips x %d..%d", wx, wy, chip_x0[0], chip_x1[NSETS]);
 		for (int k = 0; k <= NSETS; k++)
-		  if (wx >= chip_x0[k] && wx <= chip_x1[k])
+		  if (wy >= chip_y0[k] && wy <= chip_y1[k] && wx >= chip_x0[k] && wx <= chip_x1[k])
 		    {
 		      counters_choose (k - 1);
 		      fit_height ();

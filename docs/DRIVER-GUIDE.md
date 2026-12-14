@@ -237,12 +237,12 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     | 9 | kept for PanRender | | |
 
     Formats: DRM fourccs `ABGR8888`, `XBGR8888`, `ARGB8888`, `XRGB8888` and `RGB565`.
-  - **Who answers what** (13 December 2026):
+  - **Who answers what** (14 December 2026):
 
     | Driver | Present (9) | Reserve (10) | Import (11) | Sync objects |
     |---|---|---|---|---|
     | V3DRender 0.61 | layouts 0-2; scale (UIF sources only); no vsync | yes | yes | yes (`out_sync`) |
-    | EtnaRender 0.06 | layouts 0, 5-8 | -ENOTTY for now | -ENOTTY for now | no (`fence`) |
+    | EtnaRender 0.15 on | layouts 0, 5-8 | yes | yes (in the program's own context; -EFAULT if a page isn't mapped) | no (`fence`) |
     | VC4Render (next) | -ENOTTY for now (later 0, 3, 4; no scale or red/blue swap) | yes | -ENOTTY (no MMU) | no (`fence`) |
     | PanRender | to come | | | |
 

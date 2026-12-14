@@ -114,6 +114,9 @@ gcc -O1 -Wall -Wextra -Werror -no-pie -fno-pie -Wno-pointer-to-int-cast -Wno-int
 # the stats panel (lib/r3d_hud.c), with a fake clock, key and statistics
 gcc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Ilib -o out/hudtest-host test/hud/hudtest.c lib/r3d_hud.c
 ./out/hudtest-host
+# (client 0.14-1) the panel's frame rate on a centisecond clock: David Sharp's test
+gcc -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -Ilib -o out/fpstest-host test/hud/fpstest.c -lm
+./out/fpstest-host
 # the direct builds: Linux's libGL and libEGL, linked through stand-ins
 # with their names (no -dev packages, nor 64-bit ARM libraries, needed)
 direct () {				# compiler, output
@@ -150,7 +153,7 @@ tools/mkdeb.sh >/dev/null
 # made. Earlier kits are listed below as a record of what each held; they
 # are kept if out/ still has them, and never remade, since their inputs
 # (the module, V3DRender) have moved on since.
-RELEASE_ZIP=${RELEASE_ZIP:-out/RISC3D-0.16-1.zip}
+RELEASE_ZIP=${RELEASE_ZIP:-out/RISC3D-0.16-4.zip}
 kit ()
 {
   if [ -e "$1" ]; then echo "kept $1"; return; fi
@@ -269,6 +272,7 @@ tools/mkclient.sh 0.13-3
 tools/mkclient.sh 0.13-4
 tools/mkclient.sh 0.13-5
 tools/mkclient.sh 0.14
+tools/mkclient.sh 0.14-1
 
 # Configure's plug-in, !RISC3DSetup (release 0.13 on)
 # (1.12 on) linked with crossdev 1.14's UnixLib (5.0.3.12)
@@ -762,12 +766,58 @@ kit out/RISC3D-0.15-3.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
   "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
   "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
 
-# !RISC3D 0.16-1 (not yet released): RISC3D 0.16, the GPU calls present,
-# reserve and import (reasons 9-11); V3DRender until 0.61 arrives: 0.60. Linux3D stays 0.06 until ROL's test
+# !RISC3D 0.16-1 (a test build, 13 Dec 2026, not published): RISC3D 0.16, the GPU calls present,
+# reserve and import (reasons 9-11); V3DRender 0.61 (answers them); !RISC3DStats 0.12. Linux3D stays 0.06 until ROL's test
 kit out/RISC3D-0.16-1.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
   "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
   "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
   "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
+# !RISC3D 0.16-2 (a test build, 13 Dec 2026, not published): EtnaRender 0.12 in GPU. Linux3D stays 0.06 until ROL's test
+kit out/RISC3D-0.16-2.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
+  "third/EtnaRender/EtnaRender,ffa=GPU/EtnaRender,ffa" "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
+# !RISC3D 0.16-3 (a test build, 14 Dec 2026, not published): EtnaRender 0.14. Linux3D stays 0.06 until ROL's test
+kit out/RISC3D-0.16-3.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
+  "third/EtnaRender/EtnaRender,ffa=GPU/EtnaRender,ffa" "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
+# !RISC3D 0.16-4 (release 0.43, 14 Dec 2026): EtnaRender 0.17 (as on the owner's
+# ARMX6). 0.16-1 to 0.16-3 were never published. Linux3D stays 0.06 until ROL's test
+kit out/RISC3D-0.16-4.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
+  "third/EtnaRender/EtnaRender,ffa=GPU/EtnaRender,ffa" "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
   "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
   "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
   "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \

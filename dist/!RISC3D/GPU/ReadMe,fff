@@ -1,2 +1,7 @@
 GPU driver modules. RISC3D loads the first one that starts; each
-refuses to start on a machine it isn't for. See !RISC3D.!Help.
+refuses to start on a machine it isn't for:
+  EtnaRender  native RISC OS on an i.MX6 (R-Comp ARMX6, Wandboard):
+              its Vivante GC2000/GC880
+  Linux3D     RISC OS on Linux, on whatever GPU Linux drives
+  V3DRender   native RISC OS on a Raspberry Pi 4, 400 or CM4
+See !RISC3D.!Help.

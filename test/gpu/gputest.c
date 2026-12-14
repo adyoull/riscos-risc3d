@@ -37,9 +37,8 @@ main (void)
       printf ("RISC3D isn't loaded: %s\n", (char *) o[0] + 4);
       return 1;
     }
-  printf ("RISC3D %u.%02u; driver %s, flags %u (bit 8: %s), ioctl SWI &%X\n",
-	  o[0] / 100, o[0] % 100, o[3] ? (char *) o[3] : "(none)", o[4],
-	  o[4] & 256 ? "offers the GPU calls" : "no", o[5]);
+  printf ("RISC3D %u.%02u; driver %s, ioctl SWI &%X\n",
+	  o[0] / 100, o[0] % 100, o[3] ? (char *) o[3] : "(none)", o[5]);
   SWI (0x5AF82, 0, 0, 0, o);		/* RISC3D_Open */
   if (o[7])
     {

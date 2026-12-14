@@ -1,6 +1,73 @@
 # Changelog
 
-## Unreleased: RISC3D 0.16, the GPU calls (not yet released; waits for V3DRender 0.61)
+## Unreleased (not in 0.43)
+
+- **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.
+- **Tests:** `test/rol/statstest.c` (25 checks: v3d, Intel, AMD and devfreq trees; an ended process; a restarted count; a long engine name; a stranger's pid) and `test/rol/l3dtest.c` (21 checks: Linux3D's reason 6 against canned answers, sizes, errors). Not yet run on ROL.
+- **Linux3D:** rol-3d's error text was copied from 3 bytes past the end of its buffer (found by the host build).
+- Counters (reason 7) on ROL would need Mesa's performance-monitor extension in each context: not done.
+
+## Release 0.43 (14 Dec 2026): !RISC3D 0.16-4: RISC3D 0.16 (the GPU calls), EtnaRender 0.17 (the i.MX6), V3DRender 0.61, !RISC3DStats 0.12, client 0.14-1
+
+The first release published since 0.39. It includes the test builds 0.16-1 to 0.16-3 (13 and 14 Dec, prepared as 0.40 to 0.42), which were never published and so have no tags of their own.
+
+- **EtnaRender 0.17** (md5 2697a461…), as the owner had installed on his ARMX6 (19:56). It passed all of kit 16 there: Check 22, Speed 22, Extras 23 (24 in a TaskWindow), Present 72, Split 47, HangTest 14.
+  - **On the owner's Pi 4** (21:45), `*RMLoad` of 0.17 gave "EtnaRender needs an i.MX6 computer (ARMX6, Wandboard)". It left nothing behind (`*Help EtnaRender`: none), and V3DRender stayed the driver with 0 files and 0 MMU errors.
+  - **0.15:** it answers reasons 8, 10 and 11 (settings `keep`, `ahead` and `sleep`; reserve; import), with flags &1E9.
+    - Sleeping waits use V3DRender's UpCall 6 mark.
+    - Published fences ('R' 6) and GEM_USERPTR.
+  - **0.16:** each step of a submit is timed.
+  - **0.17:** up to 2 MB of command memory, and the stream is checked in place and copied once.
+  - **Configure's RISC3D page** shows its three settings, as for V3DRender. DRIVER-GUIDE's table now says reserve and import are answered.
+- **Client 0.14-1: the stats panel counts every frame, also two in one clock tick** (David Sharp, riscos-mesa pull request #8, sent on by riscos-mesa).
+  - **The fault:** with a clock in centiseconds (UnixLib before 5.0.3.13, or a C library that reads OS_ReadMonotonicTime), a frame in the same tick as the last wasn't counted. The panel stopped at 100 fps, and read low when frames came in pairs: 40 fps for 60.
+  - **Checked:** his test is taken in as `test/hud/fpstest.c` and run by `build.sh`. Before the fix, 6 of its 19 cases fail; after it, all pass. The nanosecond clock is unchanged.
+
+- **EtnaRender 0.14** (md5 40356771…), in the 0.16-3 test build, in place of 0.12:
+  - presents no longer wait for the GPU (the ragged edges are staged by the present's own job), so reason 9 returns once the job is queued, and the fence means the whole frame is on the screen;
+  - a split 4x4 source (layout 7, 32 bpp) is resolved straight to the screen;
+  - no interface change. EtnaRender's kit 13 passed on the ARMX6: Check 22/22, Present 72/72, Split 47/47.
+  - **The machine check is 0.12's,** unchanged in 0.13 and 0.14 (compared in its source). 0.12's refusal was checked on the Pi on 13 Dec. A check of 0.14 itself on the Pi on 14 Dec couldn't run, because TestAgent couldn't reach the Pi.
+
+
+- **EtnaRender in `GPU`** (0.12 in the 0.16-2 test build, 0.14 in this release), the owner's call on 13 Dec. It drives the Vivante GC2000/GC880 in the i.MX6 (R-Comp's ARMX6, the Wandboard), after Linux's etnaviv.
+  - **Status:** it runs on the owner's ARMX6 with RISC3D 0.16 and riscos-mesa's etnaviv: ClassiCube, YSFlight, glestest, ioquake3 (with the QVM interpreter).
+  - **Since 0.10:** no GPU hangs (the i.MX6's PL310 store buffer: barriers now drain it).
+  - **0.12:** a 4x4 tiled frame goes straight to the screen.
+  - **What it offers RISC3D:** reasons 4, 6, 7 and 9 (counters for !RISC3DStats; present through `RISC3D_Present`), flags &169.
+  - **Earlier versions (0.05–0.09) hang on real programs,** as EtnaRender says, and aren't shipped.
+- **Its SWI chunk (&C3D80) and errors (&81D380) are still provisional.** RISC OS Allocations were asked on 12 Dec. When they reply, EtnaRender moves to the numbers given (finding RISC3D_Register by name, as V3DRender did), and programs see no change.
+- **It refuses on anything that isn't an i.MX6:** on the owner's Pi 4, `*RMLoad` gave "EtnaRender needs an i.MX6 computer (ARMX6, Wandboard)" and left nothing behind. V3DRender stayed the driver, with 0 files and 0 MMU errors.
+  - The other way round, V3DRender has been in the ARMX6's `GPU` folder since 0.39 and refuses there.
+  - RISC3D tries the folder in order (EtnaRender, Linux3D, V3DRender) and keeps the first that starts.
+- **Licences:** EtnaRender is GPL-2.0-only, as Linux's etnaviv is. Its notice is in `GPU.Licences`, the GPL text in `GPU.GPL-2`, and its source at github.com/adyoull/riscos-etnarender.
+- **Also updated:** `!RISC3D.!Help`, `GPU.ReadMe` (which driver is for which machine), and README's "Where it runs".
+- **Unchanged:** RISC3D 0.16, V3DRender 0.61, !RISC3DSetup 1.14, !RISC3DStats 0.12 and client 0.14.
+- **Not in it:** VC4Render and PanRender (never run on their hardware).
+
+### Test build !RISC3D 0.16-1 (13 Dec 2026, not published): RISC3D 0.16 (the GPU calls), V3DRender 0.61, !RISC3DStats 0.12, client 0.14
+
+- **V3DRender 0.61** (md5 8018077d…) answers reasons 9–11 and registers with flags 505. Its own kit passed on the Pi.
+- **!RISC3DStats 0.12:**
+  - **Counter sets for the GPU in use,** chosen by RISC3D_Info's DRM name. V3D keeps its four. Vivante (EtnaRender) gets six, as EtnaRender suggested: Load, Pixels, Shaders, Textures, Memory and Geometry. They come with friendly names, and the 8-byte units are shown as bytes.
+  - **HI-IDLE_CYCLES is left out:** on the GC2000 it isn't idle time. SH-SHADER_CYCLES says "reads 0 so far" while it does.
+  - **The driver is looked at every sample,** so one loaded after the window opened is picked up. That was EtnaRender's report: the window kept 0.05's "no counters" after 0.08 was loaded.
+  - **After a driver restart** it says "Counting stopped (the driver was restarted)", not "Another program has chosen the counters", and the buttons are redrawn.
+  - **The set buttons wrap** onto a second row if they don't fit.
+- **Checked on the owner's Pi** (13 Dec, 18:40; nothing using the GPU; V3DRender 0.61 from `$.Test.V61` and RISC3D 0.16 from `$.Test.R016`, both RMLoaded):
+  - gputest in a TaskWindow gave:
+    - present, check only: 0;
+    - reserve of 0 bytes: 0, with 1024 KB claimed ahead;
+    - an unaligned import: -22;
+    - a bad context: -9.
+  - !RISC3DStats 0.12 showed V3D's sets and counted Shaders. When the installed modules were loaded back, it said counting had stopped because the driver restarted.
+  - The installed RISC3D 0.15 and V3DRender 0.59 were loaded back afterwards. Desktop 2D is on (`RISC3D$2D`).
+- **Not tried on hardware:**
+  - EtnaRender 0.06–0.09 and VC4Render 0.07 answering the reasons through RISC3D 0.16 (their emulators and the ARMX6 checked their side);
+  - !RISC3DStats's Vivante sets (no i.MX6 on TestAgent).
+- **Unchanged:** EtnaRender and VC4Render stay out of `!RISC3D.GPU` until their SWI chunks are allocated (EtnaRender has now run on the owner's ARMX6; VC4Render hasn't run on a Pi 2 or 3).
+
+#### RISC3D 0.16, the GPU calls
 
 - **RISC3D 0.16: `RISC3D_Present` (&5AF8A), `RISC3D_Reserve` (&5AF8B) and `RISC3D_Import` (&5AF8C).** These are the owner's choice: the RISC OS extras that aren't part of any GPU's own Linux interface become RISC3D's.
   - A program calls them with its RISC3D context, and RISC3D calls the driver behind that context with reasons 9, 10 and 11 and the driver's file.
@@ -23,13 +90,6 @@
   - only the current release's zip (`RELEASE_ZIP`) is made. Earlier kits stay listed as a record, kept if `out/` has them, and never remade from today's files.
   - It stops if `RELEASE_ZIP` wasn't made.
   - A build from a fresh clone of v0.39 gave the released module byte for byte (md5 93bd605f…).
-
-## Unreleased (not in 0.39)
-
-- **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.
-- **Tests:** `test/rol/statstest.c` (25 checks: v3d, Intel, AMD and devfreq trees; an ended process; a restarted count; a long engine name; a stranger's pid) and `test/rol/l3dtest.c` (21 checks: Linux3D's reason 6 against canned answers, sizes, errors). Not yet run on ROL.
-- **Linux3D:** rol-3d's error text was copied from 3 bytes past the end of its buffer (found by the host build).
-- Counters (reason 7) on ROL would need Mesa's performance-monitor extension in each context: not done.
 
 ## Release 0.39 (11 Dec 2026): !RISC3D 0.15-3: RISC3D 0.15, V3DRender 0.60, driver settings, client 0.13-5
 

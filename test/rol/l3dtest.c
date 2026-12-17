@@ -84,6 +84,11 @@ stats (unsigned size)
 int
 main (void)
 {
+  /* (Linux3D 0.08) the SWI number itself: 0.07's stub answered whatever
+     number the module used, so &42681 (EnumerateTasks) passed here and
+     aborted on the Pi. RISC OS's Switcher: TaskNameFromHandle is &42680. */
+  CHECK (TaskManager_TaskNameFromHandle == 0x42680, "TaskManager_TaskNameFromHandle is &42680");
+
   struct r3d_stats *s = (struct r3d_stats *) buf;
   CHECK ((unsigned long) buf < 0x80000000u, "the buffer is below 2 GB (built -no-pie)");
 

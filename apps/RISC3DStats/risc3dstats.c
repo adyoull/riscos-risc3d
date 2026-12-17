@@ -15,6 +15,9 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.13 (15 Dec 2026): room for a driver name up to 63 characters in
+   the title and the driver box (32 cut "Linux3D (Linux's graphics
+   driver)" short: ROL's Pi 4 test, 15 Dec).
    0.12 (13 Dec 2026): counter sets for the GPU in use, chosen by
    RISC3D_Info's DRM name: V3D's four, or six for Vivante's GPUs
    (EtnaRender's suggestions: Load, Pixels, Shaders, Textures, Memory,
@@ -68,7 +71,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.12 (13 Dec 2026)"
+#define VERSION "0.13 (15 Dec 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */
@@ -81,7 +84,7 @@ static union { struct r3d_stats s; uint64_t align[BUFSIZE / 8 + 1]; } cur_u, pre
 #define cur (cur_u.s)
 #define prev (prev_u.s)
 static int have_prev;
-static char driver_name[32];
+static char driver_name[64];		/* (0.13) 64: "Linux3D (Linux's graphics driver)" is 33 */
 static char problem[160];		/* why there are no figures, or "" */
 
 static float busy[R3D_STATS_ENGINES][HIST];	/* percent */
@@ -1023,7 +1026,7 @@ redraw_contents (void)
 /* --- the Wimp --------------------------------------------------------- */
 
 static int win = -1;
-static char title[64] = "RISC3D Stats";
+static char title[96] = "RISC3D Stats";	/* (0.13) room for a 63-character driver name */
 
 static int
 create_window (void)

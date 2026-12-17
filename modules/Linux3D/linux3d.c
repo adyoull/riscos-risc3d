@@ -19,6 +19,9 @@
    with an EGL context in the other's share group. Whether rol-3d can (its
    "rol-3d-info" answer ends ";share") is reason 3's r1 bit 0.
 
+   0.08: the programs' names in the statistics come from
+   TaskManager_TaskNameFromHandle (&42680). 0.07 called &42681
+   (EnumerateTasks) and aborted as soon as a program had a context.
    0.07: statistics for RISC3D_Statistics (flags bit 5, entry reason 6),
    for !RISC3DStats and the stats panel in games. rol-3d 0.21 on answers
    on the abstract socket "rol-3d-stats" with what Linux's kernel knows of
@@ -72,7 +75,7 @@ ERROR_BLOCK (err_software, 0x823C08, "Linux draws in software here, so there are
 ERROR_BLOCK (err_nostats, 0x823C09, "Linux's rol-3d is too old to give GPU figures (riscos-risc3d 0.24-1 on is needed)");
 static struct { int errnum; char errmess[240]; } err_helper = { 0x823C04, "" };
 #define Wimp_ReadSysInfo	0x400F2
-#define TaskManager_TaskNameFromHandle 0x42681
+#define TaskManager_TaskNameFromHandle 0x42680	/* (0.08: 0.07 had &42681, TaskManager_EnumerateTasks) */
 
 static int
 lsys (int nr, unsigned a, unsigned b, unsigned c, unsigned d, unsigned e, unsigned f)
@@ -383,6 +386,11 @@ statistics (regs *r)
 		  c->busy_ns = busy;
 		  c->mem_bytes = mem;
 		  regs t = {{ ctx[i].task }};
+		  /* (0.08) 0.07 called EnumerateTasks here (the SWI number was
+		     one out), took its next-entry value for the name, and
+		     aborted copying it (ROL's Pi 4 test, 15 Dec 2026, as soon
+		     as a program had a context). A task that has gone gives an
+		     error, so no name. */
 		  if (ctx[i].task && !swix_regs (TaskManager_TaskNameFromHandle, &t) && t.r[0])
 		    {
 		      const char *nm = (const char *) t.r[0];

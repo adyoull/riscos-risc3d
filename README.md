@@ -7,7 +7,7 @@ above it, 3D drivers below it. Programs use Mesa as they do now; where a
 driver is registered the drawing is done by the machine's GPU driver, and
 where none is, Mesa draws in software as before.
 
-**Release 0.43, 14 December 2026.** New in 0.27 to 0.43: **!RISC3DStats**, a live
+**Release 0.45, 17 December 2026.** New in 0.27 to 0.45: **!RISC3DStats**, a live
 monitor of what the GPU is doing, with its performance counters, a Stats
 button in Configure's RISC3D page that opens it, a stats panel drawn into
 games' own frames ([docs/HUD.md](docs/HUD.md)), driver settings in Configure's RISC3D page, and V3DRender 0.61. Earlier releases
@@ -163,7 +163,7 @@ RISC3D's client library (`lib/`, `proto/`) is released as
 | RISC OS on Linux, Windows Dev Kit 2023 | Linux3D | Adreno 690 (Linux's msm, Mesa's freedreno) | Yes (Chris Gransden) |
 | RISC OS on Linux, Pinebook Pro | Linux3D | Mali-T860 (Linux's panfrost, Mesa's panfrost) | Not yet |
 | RISC OS on Linux, Pinebook | Linux3D | Mali-400 (Linux's lima, Mesa's lima): OpenGL ES 2.0 class | Not yet |
-| Native RISC OS, i.MX6 (R-Comp ARMX6, Wandboard) | EtnaRender (0.43 on) | Vivante GC2000/GC880 (Mesa's etnaviv in riscos-mesa) | Yes, on the owner's ARMX6 (GC2000); its SWIs are provisional until RISC OS Allocations reply |
+| Native RISC OS, i.MX6 (R-Comp ARMX6, Wandboard) | EtnaRender (0.43 on) | Vivante GC2000/GC880 (Mesa's etnaviv in riscos-mesa) | Yes, on the owner's ARMX6 (GC2000); SWI chunk &5B040, allocated 17 December 2026 (0.45 on) |
 | Anything else | none | Mesa draws in software, as before | |
 
 - **RISC OS on Linux** uses Debian's Mesa 26.1.6 from trixie-backports,

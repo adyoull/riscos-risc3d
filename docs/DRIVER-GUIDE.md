@@ -391,13 +391,16 @@ in reason 3's r1 (Linux3D: whether rol-3d is new enough).
 
 ## 7. Errors and numbers
 
-Allocated by RISC OS Allocations (18 November 2026):
+Allocated by RISC OS Allocations (18 November 2026; the three newer drivers on 17 December 2026):
 
 | | SWI chunk | Error block |
 |---|---|---|
 | RISC3D | &5AF80 | &823D00 |
 | Linux3D | (none) | &823C00 |
 | V3DRender | &5AFC0 | &823E00 |
+| EtnaRender | &5B040 | &824000 (17 December 2026) |
+| PanRender | &5B080 | &824100 (17 December 2026) |
+| VC4Render | &5B0C0 | &824200 (17 December 2026) |
 
 **A new driver needs its own SWI chunk and error block.** Ask RISC OS
 Allocations for them before you release, and register your module's name

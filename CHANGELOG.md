@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased (not in 0.43)
+## Unreleased (not in 0.45)
+
+- **RISC OS Allocations (17 Dec 2026):** EtnaRender &5B040 / &824000, PanRender &5B080 / &824100, VC4Render &5B0C0 / &824200. Also reserved: their module names and *commands, RISC3D's AppNames RISC3DSetup and RISC3DStats, and its ScrapDirs RISC3DPrbO, RISC3DProb and RISC3DSet. DRIVER-GUIDE's section 7 lists them. The drivers have been asked to move to the allocated numbers; README's "provisional" note for EtnaRender goes when its version that does arrives.
+
+- **Linux3D 0.08** (15 Dec 2026), from ROL's first GPU test of 0.07 on the owner's Pi 4 under RISC OS on Linux.
+  - **What passed:** rol-3d 0.21 and Linux3D 0.07 gave real figures (500 MHz, 37–41 °C, 1840 MB).
+  - **The fault:** as soon as ClassiCube had a context, `RISC3D_Statistics` aborted inside Linux3D. The program names came from SWI &42681, which is TaskManager_EnumerateTasks, not TaskNameFromHandle (&42680). Its next-entry value was copied as a name.
+  - **The fix:** the number is now &42680, and l3dtest checks it. Its stub had answered whatever number the module used, so it couldn't see the mistake (22 checks now).
+  - ROL also saw the desktop stop afterwards. Nothing in Linux3D or RISC3D keeps state across reason 6 (the socket is closed before the reply is read), so that's to be looked at again once 0.08 runs.
+- **!RISC3DStats 0.13:** the driver's name has room for 63 characters. Before, 32 cut "Linux3D (Linux's graphics driver)" short in the title and the driver box.
 
 - **Linux3D 0.07 and rol-3d 0.21 (riscos-risc3d 0.24-1): GPU figures on RISC OS on Linux,** at the owner's request, so !RISC3DStats and the stats panel in games work there too. Linux3D registers for statistics (flags bit 5) and answers reason 6 from rol-3d's new "rol-3d-stats" socket. rol-3d's main process (root) reads each context process's DRM fdinfo (engine time, memory; render-node files only, each DRM client once), the GPU's clock (devfreq, i915, amdgpu, or the Pi 5's firmware), temperature (hwmon, else thermal zone 0) and memory limit (VRAM, else MemTotal). Ended contexts' time stays in the totals, which never go backwards. Each process is a client, named by the RISC OS task that opened its first context. In software Linux3D returns error &823C08 (the panel says "Drawn in software"); an older rol-3d gives &823C09.
 - **Tests:** `test/rol/statstest.c` (25 checks: v3d, Intel, AMD and devfreq trees; an ended process; a restarted count; a long engine name; a stranger's pid) and `test/rol/l3dtest.c` (21 checks: Linux3D's reason 6 against canned answers, sizes, errors). Not yet run on ROL.
@@ -14,6 +23,35 @@
   - SolveSpace, whose Property Browser gives the renderer as Vivante GC2000 rev 5108 (`risc3d-armx6-solvespace-gc2000-1280.jpg`).
 - **Where they're used:** README's "Where it runs" shows the first. The 0.43 release notes show both, for the GitHub release's text (`gh release edit`), and they also list SolveSpace among the programs that run.
 - **No change to any program or package,** and no new tag.
+
+## Release 0.45 (17 Dec 2026): !RISC3D 0.16-6: EtnaRender 0.22 on its allocated numbers, !RISC3DStats 0.13
+
+The first release published since 0.43. It includes the test build 0.16-5 (prepared as 0.44), which was never published.
+
+- **EtnaRender 0.22** (md5 23934215…), in place of 0.20:
+  - new pages are cleaned by address only (no whole-cache cleans);
+  - `*EtnaRender claimclean on|off`;
+  - `*EtnaRender gpuclock 1|2|4|8` (full by default; 2 halves the GPU's clock, for an ARMX6 whose supply browns out under GPU-heavy work).
+  - The SWIs (&5B040) and errors (&824000) are as 0.20's.
+  - **Kit 21 passed on the owner's ARMX6** (22:49–22:53): Check 22/22; Coherence 12/12 (1,533 MB checked, 0 words wrong); Extras 23/23; 0 timeouts, resets, MMU faults or bus errors.
+
+### Test build !RISC3D 0.16-5 (17 Dec 2026, not published): EtnaRender 0.20 on its allocated numbers, !RISC3DStats 0.13
+
+- **EtnaRender 0.20** (md5 5c0bedbf…) is on the SWI chunk &5B040 and error block &824000 that RISC OS Allocations gave on 17 Dec. Its ioctl SWI, which programs get from RISC3D_Info, is now &5B043.
+  - Each error keeps its place in the block. The two settings errors now have numbers of their own (&824010, &824011).
+  - The rest is as 0.19 (cache errata fixes).
+  - Kit 19 passed on the owner's ARMX6 (13:33–13:36): Check 22/22, Extras 23/23. `*RISC3D` gave "ioctl SWI &5B043".
+  - Programs see no change: they take the SWI from RISC3D_Info.
+- **README** no longer calls EtnaRender's numbers provisional.
+- **!RISC3DStats 0.13:** room for a 63-character driver name. "Linux3D (Linux's graphics driver)" was cut short at 32; ROL's test on the Pi 4 found it, and it was checked there on 15 Dec.
+- **Unchanged:**
+  - RISC3D 0.16, V3DRender 0.61, !RISC3DSetup 1.14 and client 0.14-1;
+  - **Linux3D stays 0.06.** 0.08 no longer aborts, but gives no GPU figures yet on the Pi 4 under RISC OS on Linux (ROL is looking at the Linux side).
+- **Not in it:**
+  - **PanRender 0.03:** allocated, and its kit passed on a Pinebook Pro and a Rock Pi 4. It waits for two things:
+    - a refusal under RISC OS on Linux. Under ROL, Linux3D can refuse when rol-3d isn't installed, and RISC3D would then try PanRender. On a non-Pi A72/A53 with no platform name, its checks would let it touch the hardware.
+    - its source repository being public.
+  - **VC4Render 0.08:** allocated, but not yet run on a Pi 2 or 3.
 
 ## Release 0.43 (14 Dec 2026): !RISC3D 0.16-4: RISC3D 0.16 (the GPU calls), EtnaRender 0.17 (the i.MX6), V3DRender 0.61, !RISC3DStats 0.12, client 0.14-1
 

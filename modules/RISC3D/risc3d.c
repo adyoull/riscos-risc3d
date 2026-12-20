@@ -30,7 +30,7 @@
 			 objects (textures, buffers, programs, sync
 			 objects...) of context r1, as EGL's share_context
 			 does: one context per thread drawing with one set of
-			 objects (WebKit's Skia). The driver must be the
+			 objects (a web browser's painting threads). The driver must be the
 			 other context's and able to (registered with flags
 			 bit 2); else error &823D03. Other bits: 0.
 

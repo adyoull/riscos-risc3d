@@ -16,7 +16,7 @@
  * frame). Answers and finished frames go back in the shared reply area.
  *
  * Shared contexts (0.20): a context made to share another's objects
- * (RISC3D_Open's flag bit 0, for WebKit's Skia: a context per thread, one
+ * (RISC3D_Open's flag bit 0, for a web browser's painting threads: a context each, one
  * set of textures and buffers) must be in the same process as the one it
  * shares with, since only contexts of one process can share. So each
  * context's process also listens on its own abstract socket,

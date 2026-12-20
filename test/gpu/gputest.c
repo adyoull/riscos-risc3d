@@ -9,8 +9,8 @@
    RISC3D) the call gives -ENOTTY (-25). A bad context gives -EBADF (-9).
    "gputest draw" also imports a 64x64 buffer the CPU writes, presents it
    at the screen's top left with CPU_WROTE | FENCE three times (changing
-   it between), waits on each fence and releases it: the square is left
-   on the screen until something redraws there.
+   it between), waits on each fence and releases it, then asks the Wimp
+   to redraw the screen so the square doesn't stay.
    Copyright (c) 2026 Andrew Youll. MIT licence (see LICENSE). */
 #include <stdio.h>
 #include <string.h>
@@ -174,6 +174,18 @@ main (int argc, char **argv)
 	  if (e == 0)
 	    bad++;
 	}
+      /* The square went straight to the screen, behind the Wimp's back:
+	 have the desktop redrawn so it doesn't stay there. */
+      {
+	register int r0 __asm__ ("r0") = -1;
+	register int r1 __asm__ ("r1") = 0;
+	register int r2 __asm__ ("r2") = 0;
+	register int r3 __asm__ ("r3") = 16384;
+	register int r4 __asm__ ("r4") = 16384;
+	__asm__ volatile ("swi %[n]" : "+r" (r0), "+r" (r1), "+r" (r2), "+r" (r3), "+r" (r4)
+			  : [n] "i" (0x400D1 | 0x20000) : "lr", "cc", "memory");	/* XWimp_ForceRedraw */
+	printf ("asked the Wimp to redraw the screen\n");
+      }
     }
   else if (draw)
     printf ("draw: the driver doesn't offer Import, FENCE and Wait with linear XBGR8888\n");

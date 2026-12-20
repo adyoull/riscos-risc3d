@@ -1,7 +1,7 @@
 RISC3D test kit 38 (19 November 2026): contexts that share objects
 =================================================================
 
-For WebKit: its drawing library, Skia, draws in several threads at once,
+For web browsers: their drawing library draws in several threads at once,
 each with its own context, all sharing one set of textures and buffers.
 RISC3D 0.12 does that on RISC OS on Linux: a context can share another's
 objects (r3d_create_shared), and each thread has its own current context.

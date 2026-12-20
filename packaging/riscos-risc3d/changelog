@@ -18,7 +18,7 @@ riscos-risc3d (0.24-1) rol; urgency=medium
 riscos-risc3d (0.23-1) rol; urgency=medium
 
   * rol-3d 0.20: contexts that share objects (textures, buffers, programs,
-    sync objects), for WebKit's Skia, which draws in several threads with
+    sync objects), for web browsers, which draw in several threads with
     a context each. Each context's process also listens on its own
     abstract socket, "rol-3d-<pid>" (the pid goes to Linux3D with the
     memory); a context opened there is a thread in that process, with an

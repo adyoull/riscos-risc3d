@@ -29,7 +29,7 @@ can check in its !Run:
   RMEnsure RISC3D 0.05 Error This program needs !RISC3D
 
 A program whose contexts share objects (one context per thread, as
-WebKit's Skia draws) needs RISC3D 0.06; on RISC OS on Linux, Linux3D 0.06
+a web browser's painting threads draw) needs RISC3D 0.06; on RISC OS on Linux, Linux3D 0.06
 and Linux's riscos-risc3d 0.23-1 or later. *RISC3D says "contexts can
 share objects" when they can.
 

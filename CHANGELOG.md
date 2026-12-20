@@ -1,10 +1,37 @@
 # Changelog
 
-## Unreleased (not in 0.45)
+## Release 0.46 (20 Dec 2026): !RISC3D 0.17-2: RISC3D 0.17 (wait, GPU caps, release), V3DRender 0.62, EtnaRender 0.24, client 0.15-1
+
+The first release published since 0.45. It includes the test builds 0.17-1 and 0.17-2, which were never published. The kit, RISC3D-0.17-2.zip, is 0.17-2's as tested (md5 6a61db87…).
+
+- **What it's for:** a program can now show its frames on the screen through RISC3D alone, on either GPU. It uses Import, Present (`CPU_WROTE | FENCE`), Wait and Release, and chooses its path from GPUCaps, with no DRM ioctl and no code for a particular GPU.
+  - The web browser project's present passed through these calls on the ARMX6: 52 fps, with 0 busy, stale or lost frames.
+  - GDK (riscos-gtk) and riscos-mesa have built against client 0.15/0.15-1.
+- **gputest:** `draw` asks the Wimp to redraw the screen when it finishes, so the square it presents straight to the screen doesn't stay there (seen on both machines after the 0.17 tests). gputest isn't in the kit.
+- **Not in the kit:** Linux3D 0.08 (source only below; the kit keeps 0.06 until ROL has run it).
+- **Installed and tested from the kit (20 Dec, 21:05–21:08):**
+  - **ARMX6, with EtnaRender 0.24:** `gputest draw` passed every check, the fences waited to 0, and the screen was redrawn after.
+  - **Pi 4, with V3DRender 0.62:** the same, with caps &7 / &1E / 1 x 1 / features &3E / max_rects 256. Desktop 2D stayed on.
+  - **The machines now run 0.46.** The old !RISC3D folders are kept in `$.Test.R046bak`.
+
+### Test build !RISC3D 0.17-2 (20 Dec 2026, not published): V3DRender 0.62 and EtnaRender 0.24, client 0.15-1
+
+- **V3DRender 0.62** (md5 012ea57a…), in place of 0.61. It answers RISC3D 0.17's reasons 12-14 (flags 1017). Caps: layouts &7, present flags &1E, 1 x 1, features &3E, max_rects 256.
+  - **On the Pi 4, with RISC3D 0.17 (V3DRender's run, 20 Dec):** every `gputest` check passed. `gputest draw` gave fences &2000000D-&2000000F, each waited to 0, with the square on the screen; then release gave 0, and release again -22.
+  - **V3DRender's kit 64** passed with RISC3D 0.16.
+- **EtnaRender 0.24** (md5 2631514f…), in place of 0.23:
+  - RISC3D_Wait gives -EIO for a job lost in a reset (tested in its simulator and emulator, not yet on the hardware);
+  - a present's clean is planned from costs measured at load (rows, a span or the whole cache), with one DSB for the lot. That's the web browser's measurement: 0.23's row-by-row clean of big rectangles cost 6.3 ms a frame, against 2.7 ms for the whole cache.
+  - RISC3D's ARMX6 run of 0.17 (below) was made with 0.24 in RAM. Its kit 24 passed: Check 22, PClean 19, Extras 23.
+- **DRIVER-GUIDE:**
+  - -EINTR from a wait also covers a nested wait the driver can't block in (inside another wait's OS_UpCall 6, where MWC serves a forwarded SWI; V3DRender 0.62), so to programs it means "ask again";
+  - after a reset, 0 is allowed for an earlier lost job that a later one hides;
+  - the who-answers table has V3DRender 0.62's values.
+- **Client 0.15-1:** comments only. R3D_EINTR's note is as above. `lib/r3d_gl.c` and other public text no longer name particular browsers or their drawing libraries (riscos-mesa's reminder); README, !Help, DRIVER-GUIDE, the kits' notes, rol-3d and CHANGELOG are reworded the same way.
 
 ### Test build !RISC3D 0.17-1 (20 Dec 2026, not published): RISC3D 0.17, client 0.15, EtnaRender 0.23
 
-- **RISC3D 0.17: a program presents through RISC3D alone,** with no DRM ioctl and no knowledge of the GPU (Strada's handoff `2026-12-20-strada-to-risc3d-present-per-driver-fixes.md`; the spec agreed with Strada, riscos-mesa, GTK, V3DRender, EtnaRender and PanRender in `2026-12-20-risc3d-0.17-unified-spec.md`).
+- **RISC3D 0.17: a program presents through RISC3D alone,** with no DRM ioctl and no knowledge of the GPU (the web browser project's handoff of 20 Dec; the spec agreed with it, riscos-mesa, GTK, V3DRender, EtnaRender and PanRender in `2026-12-20-risc3d-0.17-unified-spec.md`).
   - **Three SWIs:**
     - `RISC3D_Wait` &5AF8D (r0 context, r1 fence, r2 timeout in cs);
     - `RISC3D_GPUCaps` &5AF8E (r0 context or 0, r1 → buffer, r2 size → r2 bytes filled);
@@ -23,7 +50,7 @@
   - FENCE; the screen-only probe; -ESTALE once, for drawing presents only; queued vsync;
   - EINTR retried inside the driver; -EIO for a job lost in a reset;
   - the caps block, and who answers what.
-- **EtnaRender 0.23** (md5 181ca00f…), in place of 0.22. It does 0.17's reasons 12-14 and CPU_WROTE/FENCE, and 'R' 4 CLEAN_SRC for Strada. Kit 23 passed on the ARMX6: Check 22/22, PClean 16/16, Extras 23/23.
+- **EtnaRender 0.23** (md5 181ca00f…), in place of 0.22. It does 0.17's reasons 12-14 and CPU_WROTE/FENCE, and 'R' 4 CLEAN_SRC for the web browser. Kit 23 passed on the ARMX6: Check 22/22, PClean 16/16, Extras 23/23.
 - **Rebuilt with riscos-crossdev 1.16 (UnixLib 5.0.3.14),** so bumped: !RISC3DSetup 1.15 and !RISC3DStats 0.14, with no source change. !RISC3D's !Boot and !Run ensure RISC3D 0.17.
 - **gputest:** the new calls, a short caps buffer, a bad handle and a bad context. `gputest draw` imports a 64 x 64 buffer, presents it three times with CPU_WROTE | FENCE (changing it in between), waits on each fence, and releases it twice.
 - **Tested (20 Dec):**
@@ -216,7 +243,7 @@ The first release published since 0.34. It gathers everything below: the builds 
 
 - **V3DRender 0.54** (md5 e558b5cb…), at V3DRender's request:
   - 0.52: sleeping waits (OS_UpCall 6, for UnixLib's threads), off by default;
-  - 0.53: a poll word per wait (Strada's GPU-painted scrolling with `sleep on`: 23.9 to 56.9 fps), and reason 8 key `sleep`, which Configure's page 1.14 shows as the tick box "Let other threads run during GPU waits";
+  - 0.53: a poll word per wait (the web browser's GPU-painted scrolling with `sleep on`: 23.9 to 56.9 fps), and reason 8 key `sleep`, which Configure's page 1.14 shows as the tick box "Let other threads run during GPU waits";
   - 0.54: the GPU's page table is made even when no free 4 MB is left, by letting RISC OS move pages in use once, rather than failing. On 2 Dec, after many reloads, that failure sent every program to software for 50 minutes.
 - **`sleep` stays off by default,** as V3DRender asks, until a UnixLib with the UpCall 6 handler and !MesaLibs 20.3.5-27 (libdrm asking again after EINTR) are both released. RISC3D sets nothing for it unless the owner ticks the box.
 - **RISC3D 0.15: `*RISC3D` shows what `RISC3D_Info` gives programs,** at riscos-mesa's and V3DRender's request: for a DRM device a line "DRM device: v3d, ioctl SWI &5AFC3", and after the drivers "Programs are given: <driver>". It would have ruled out the "stale Info" theory on 2 Dec at a glance. RISC3D_Info r0 = 15. No other change.
@@ -255,7 +282,7 @@ The first release published since 0.34. It gathers everything below: the builds 
 - **!RISC3DStats 0.10:** the Shaders set's QPU figures are shares of 8 QPUs × GPU cycles, with a line saying so. V3DRender measured that the QPU counters are totals over all 8 QPUs, and that much of their time is in no counter, so shares of their own sum overstated them. Without cycle-count (VC4Render has none), they stay shares of the QPU time counted, and the line says that. "Texture reads (quads)" is now "Texture accesses": the counter counts something smaller than quads. `RISC3DStats$Demo` makes up counter figures too.
 - **The stats panel (HUD), drawn into programs' own frames** (`lib/r3d_hud.h`, `docs/HUD.md`), at the owner's request: like Reel's stats on the picture, so it shows over full-screen games and never takes a click. Frames a second, frame time, GPU busy and this program's share, memory, clock and temperature, and a 48-second frame-time graph. Turned on in **Configure's RISC3D page** (1.13: *Show the stats panel in games* and a corner, kept in Choices:RISC3D.Settings), or `*Set RISC3D$HUD on` (or a corner), or Ctrl+Shift+H at any time; `off` stops it. Client **0.13-3** shows average frame times where the clock counts centiseconds (UnixLib before 5.0.3.13), as 0.13-2 showed a steady 60 fps as amber. In the client kit **0.13-2** (then 0.13-3), for riscos-mesa's EGL to call before each frame is shown (handoff sent). Tested on the build machine (`test/hud/hudtest.c`, 21 checks); `out/hudrun,ff8` checks it on RISC OS without a game. Its font is DejaVu Sans Mono Bold (`third/dejavu/LICENSE`).
 - **DRIVER-GUIDE:** what the QPU counters count, and that a driver may give fewer events and a lower limit a select (VC4Render: 30 and 16). !RISC3DStats already leaves out events a driver doesn't list.
-- **!RISC3DSetup 1.13: a Stats button** in Configure's RISC3D page (at the owner's request), beside Refresh, Close and Set. It opens !RISC3DStats with Filer_Run. It's shaded, with help saying why, when `RISC3DStats$Dir` isn't set (the Filer hasn't seen !RISC3DStats). The four buttons are 160 wide with 16 between, so RISC3D's version line keeps its room. Not yet checked on the Pi: Strada was using the GPU.
+- **!RISC3DSetup 1.13: a Stats button** in Configure's RISC3D page (at the owner's request), beside Refresh, Close and Set. It opens !RISC3DStats with Filer_Run. It's shaded, with help saying why, when `RISC3DStats$Dir` isn't set (the Filer hasn't seen !RISC3DStats). The four buttons are 160 wide with 16 between, so RISC3D's version line keeps its room. Not yet checked on the Pi: the web browser was using the GPU.
 
 ## Release 0.32 (28 Nov 2026): !RISC3D 0.13-3, !RISC3DStats's labels inside their boxes
 
@@ -263,7 +290,7 @@ The first release published since 0.34. It gathers everything below: the builds 
 - **!RISC3DStats 0.09:** the Engines key is spread across its box in fixed slots, so it stays inside the border ("cache 1%" ran over it) and doesn't shift as the figures change. Found when checking 0.08 on the owner's Pi.
 - **Checked on the owner's Pi** in demo mode (`RISC3DStats$Demo`), which loads no module (`docs/images/risc3dstats-0.09-pi4.png`).
 - **Unchanged:** RISC3D 0.13, V3DRender 0.45 and !RISC3DSetup 1.12. 0.13-2 (release 0.31) wasn't published: use 0.13-3.
-- **Testing lesson:** an earlier scripted check reloaded the RISC3D module while Strada was using the GPU, and WebKit stopped. Tests now check for programs using the GPU, and look at the screen, before loading any driver module.
+- **Testing lesson:** an earlier scripted check reloaded the RISC3D module while the web browser was using the GPU, and it stopped. Tests now check for programs using the GPU, and look at the screen, before loading any driver module.
 
 ## Release 0.31 (28 Nov 2026): !RISC3D 0.13-2, !RISC3DStats looks like RISC OS
 
@@ -606,7 +633,7 @@ David Sharp's reports on RISC3D 0.17 (riscos-quake3, riscos-mupen64plus, riscos-
   - The window shows what the probe wrote: renderer, OpenGL and GLSL, OpenGL ES and GLSL ES, OpenGL ES 1.1 yes or no, largest texture, and extension counts. If the probe's route was software, the window says programs draw in software.
   - With an older !MesaLibs it says "Not known: needs !MesaLibs 20.3.5-23 or later".
   - A **Hardware** group shows the driver's RISC3D_Describe lines, for any driver that gives them.
-  - The reader was tested on the host with GPUProbe's output from the owner's Pi 4 (V3DRender 0.19). It reads: OpenGL 2.1 with GLSL 1.20; OpenGL ES 3.1 with GLSL ES 3.10; ES 1.1; 4096; 231 and 127 extensions. **Run on the owner's native Pi 4 the same day**, through TestAgent, with !MesaLibs 20.3.5-23test3 installed in `!Boot.Resources`; the old !MesaLibs and RISC3D files are kept in `$.Test.R3D09`. Strada was running, with 4 contexts open. The window showed: Renderer V3D 4.2.14.0; OpenGL 2.1, compatibility profile, GLSL 1.20; OpenGL ES 3.1, GLSL ES 3.10; largest texture 4096 × 4096; 231 OpenGL and 127 OpenGL ES extensions; ES 1.1 Yes. RISC3D 0.08 was still the loaded module (0.09 loads at the next start), so there was no Hardware group.
+  - The reader was tested on the host with GPUProbe's output from the owner's Pi 4 (V3DRender 0.19). It reads: OpenGL 2.1 with GLSL 1.20; OpenGL ES 3.1 with GLSL ES 3.10; ES 1.1; 4096; 231 and 127 extensions. **Run on the owner's native Pi 4 the same day**, through TestAgent, with !MesaLibs 20.3.5-23test3 installed in `!Boot.Resources`; the old !MesaLibs and RISC3D files are kept in `$.Test.R3D09`. The web browser was running, with 4 contexts open. The window showed: Renderer V3D 4.2.14.0; OpenGL 2.1, compatibility profile, GLSL 1.20; OpenGL ES 3.1, GLSL ES 3.10; largest texture 4096 × 4096; 231 OpenGL and 127 OpenGL ES extensions; ES 1.1 Yes. RISC3D 0.08 was still the loaded module (0.09 loads at the next start), so there was no Hardware group.
 - **A context left behind by every GPUProbe run** (the owner: "context count keeps going up on every refresh"):
   - GPUProbe in riscos-mesa 20.3.5-23test3 leaves one RISC3D context open each time it runs. On the Pi, with RISC3D 0.09 and V3DRender 0.20 loaded and no other program, two runs left contexts 1 and 2. They are owned by no Wimp task, so RISC3D can't close them when the program ends, and RISC3D has room for 32.
   - The window now notes the task-less contexts before it runs the probe and closes any new ones afterwards: nothing else runs while it does. This hasn't been tried on the Pi yet.
@@ -756,7 +783,7 @@ David Sharp's reports on RISC3D 0.17 (riscos-quake3, riscos-mupen64plus, riscos-
 
 ## 0.12: contexts that share objects, a current context per thread (19 Nov 2026)
 
-For WebKit 2.52 (riscos-mesa's handoff of 19 November): Skia draws with
+For web browsers (riscos-mesa's handoff of 19 November): their drawing library draws with
 OpenGL ES in several threads at once, a context each, all sharing one set
 of textures and buffers. riscos-mesa does that natively through its own
 GPU driver; on RISC OS on Linux it needs RISC3D.

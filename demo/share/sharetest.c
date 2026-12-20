@@ -1,6 +1,6 @@
 /* sharetest: contexts that share objects, drawing in two threads at once
    (RISC3D 0.12: r3d_create_shared, a current context per thread), as
-   WebKit's Skia does. Prints each check and "sharetest ok" or
+   a web browser's painting threads do. Prints each check and "sharetest ok" or
    "sharetest FAILED".
 
    1. r3d_can_share.

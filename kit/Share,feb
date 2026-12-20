@@ -1,5 +1,5 @@
 | RISC3D test kit 38: contexts that share objects, drawing in two
-| threads at once (sharetest), as WebKit's Skia will. Writes
+| threads at once (sharetest), as a web browser will. Writes
 | ShareResults in this folder.
 RMEnsure RISC3D 0.06 Error Copy this kit's !RISC3D into !Boot.Resources and restart first (see !ReadMe)
 Echo RISC3D shared contexts { > <Obey$Dir>.ShareResults }

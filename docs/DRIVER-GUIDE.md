@@ -97,7 +97,7 @@ your finalisation.
 | r1 | your entry point (section 4) |
 | r2 | the value for r12 when it's called (your private word, or 0) |
 | r3 | → your name, shown by `*RISC3D` (up to 47 characters) |
-| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on); bit 5 = you give statistics (reason 6, RISC3D 0.12 on); bit 6 = you give performance counters (reason 7, RISC3D 0.13 on); bit 7 = you have settings (reason 8, RISC3D 0.14 on); bit 8 = you answer the GPU calls present, reserve and import (reasons 9-11, DRM devices, RISC3D 0.16 on) |
+| r4 | flags: bit 0 = a DRM device; bit 1 = you may draw in software (section 6); bit 2 = your contexts can share objects (section 6, RISC3D 0.06 on); bit 3 = you describe your hardware (reason 4, RISC3D 0.09 on); bit 4 = you can do the desktop's 2D on the GPU and turn it on and off (reason 5, RISC3D 0.10 on); bit 5 = you give statistics (reason 6, RISC3D 0.12 on); bit 6 = you give performance counters (reason 7, RISC3D 0.13 on); bit 7 = you have settings (reason 8, RISC3D 0.14 on); bit 8 = you answer the GPU calls present, reserve and import (reasons 9-11, DRM devices, RISC3D 0.16 on); bit 9 = you answer wait, GPU caps and release (reasons 12-14, RISC3D 0.17 on) |
 | r5 | DRM device: your ioctl SWI's number |
 | r6 | DRM device: → the name of Mesa's driver for your GPU ("v3d", "etnaviv", ...) |
 
@@ -153,6 +153,9 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
 | 9 | **present** (DRM device, flags bit 8; RISC3D 0.16 on) | r1 = your file, r2 → `struct r3d_present` | r0 = 0 or a negative errno |
 | 10 | **reserve** (likewise) | r1 = file, r2 = bytes, r3 = flags | r0, r1 = KB claimed ahead now |
 | 11 | **import** (likewise) | r1 = file, r2 = address, r3 = size, r4 = flags | r0, r1 = handle, r2 = GPU address |
+| 12 | **wait** (DRM device, flags bit 9; RISC3D 0.17 on) | r1 = file, r2 = fence, r3 = timeout (cs; 0 polls, -1 for ever) | r0 = 0, -ETIMEDOUT (-110), -EIO (-5) or another negative errno |
+| 13 | **GPU caps** (flags bit 9) | r1 = file, or 0 (no context yet), r2 → buffer (zeroed by RISC3D), r3 = its size | r0 = 0 or a negative errno, r2 = bytes filled (whole words) |
+| 14 | **release** (flags bit 9) | r1 = file, r2 = handle from import | r0 = 0 or a negative errno |
 
 - **Open:** made for each `RISC3D_Open`. RISC3D keeps your handle and gives
   the program its own context number.
@@ -247,6 +250,42 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     | PanRender | to come | | | |
 
   - **Programs reach them** through `RISC3D_Present` (&5AF8A: r0 = context, r1 → block), `RISC3D_Reserve` (&5AF8B: r0 = context, r1 = bytes, r2 = flags → r1 = KB ready) and `RISC3D_Import` (&5AF8C: r0 = context, r1 = address, r2 = size, r3 = flags → r1 = handle, r2 = GPU address), each r0 = 0 or a negative errno; `lib/r3d_gpu.h` has `r3d_present`, `r3d_reserve` and `r3d_import`. Error &823D02 if r0 isn't a RISC3D context. Keep your 'R' ioctls too, for programs built before these calls.
+- **Waiting, caps and release (reasons 12, 13, 14; RISC3D 0.17 on):** only if you registered with flags bit 9 (0.16 and older keep bits 0-8). With them a program presents without any DRM ioctl: import, present (`CPU_WROTE | FENCE`), wait, release, choosing its path from your caps. Agreed by handoff on 20 Dec 2026 with Strada, riscos-mesa, GTK, V3DRender, EtnaRender and PanRender (`2026-12-20-risc3d-0.17-unified-spec.md`).
+  - **Results are Linux's errno numbers**, as for reasons 9-11, with V clear. They aren't UnixLib's for every name (its ETIMEDOUT is 60, ESTALE 70, EOPNOTSUPP 45), which is why `lib/r3d_gpu.h` names them `R3D_E*` and programs compare against those: `R3D_EINTR` 4, `R3D_EIO` 5, `R3D_EBADF` 9, `R3D_ENOMEM` 12, `R3D_EBUSY` 16, `R3D_EINVAL` 22, `R3D_ENOTTY` 25, `R3D_EOPNOTSUPP` 95, `R3D_ETIMEDOUT` 110, `R3D_ESTALE` 116.
+  - **Two present flags (reason 9):**
+    - **8, `R3D_PRESENT_CPU_WROTE`:** the CPU may have written the source since it was last presented. Make those writes visible before the copy reads them: clean the bytes the rectangles read, by range to the point of coherency, or the whole cache above your own threshold. The writer can be **any task, through any logical address of the same physical pages, on any core** (Strada's web task writes from MWC worker cores; its browser task presents). On a physically indexed cache a by-address clean of the presenter's mapping covers it, as long as it reaches every core, with the SoC's errata workarounds (the i.MX6: erratum 764369). A clean of "this task's" lines, or of core 0 only, brings stale lines back. A program may always set the flag when it can't tell what changed. **You may clean without it** (V3DRender cleans every cached import at each submit, for programs written to 0.16): its absence is never leave to skip a clean you did before. Then no program needs GEM_CPU_PREP/FINI for a present. Memory imported without `R3D_IMPORT_NO_CPU_WRITES` may be written between presents.
+    - **16, `R3D_PRESENT_FENCE`:** write into `fence` (word 15) a number your reason 12 takes. Its meaning is yours (V3DRender: queue in the top 3 bits, the job's low 29 bits below; EtnaRender: the etnaviv fence). 0 means no GPU work was needed, or it's done. If you wrote `fence` under 0.16 (EtnaRender), go on doing so without the flag.
+  - **The probe:** `rect_count` 0 with `handle` 0 asks only "can you present to this screen?": ignore `format`, `width`, `height`, `pitch` and `layout`.
+  - **-ESTALE (optional, caps bit 4):** only a present that draws (`rect_count` > 0) gives it, and only once: you note the new screen, and the next present draws. A probe never gives it; it notes the screen. "Screen": the framestore's physical address, the bank, the size, the pixel format and the line length.
+  - **Vsync (optional, caps bit 0):** queue the copy for the next vertical blank and return at once; the fence passes when the copy is on the screen. Until you can, VSYNC gives -EOPNOTSUPP.
+  - **Reason 12, wait:** r2 = a fence from a present (yours, flag or not), r3 = timeout in centiseconds (0 polls, -1 until done). Wait your own way, with the same OS_UpCall 6 marking as your other waits. **Retry your own internal EINTR** (a wait that gave way so other threads or tasks could run) until the fence passes or the timeout ends; give -EINTR only for Escape. A GPU reset that **lost** the job gives -EIO, never 0 and never a hang: the program then plots that frame another way (if you can't tell which jobs a reset lost, give -EIO for every fence outstanding at the reset). Fence 0 gives 0; a fence you never gave, -EINVAL.
+  - **Reason 13, GPU caps:** fill `struct r3d_gpu_caps` (`lib/r3d_gpu.h`, 40 bytes) in **whole words, as far as r3 goes**, set its `size` and r2 to the bytes filled, and never write past r3. r1 = 0 means no file (a program asking before it has a context, `RISC3D_GPUCaps` with r0 = 0): answer the same. Don't touch the GPU: it may come before first use.
+
+    | Offset | Field | |
+    |---|---|---|
+    | 0 | `size` | bytes filled |
+    | 4 | `layouts` | bit n: present takes `R3D_LAYOUT` n |
+    | 8 | `formats` | bit 0 ABGR8888, 1 XBGR8888, 2 ARGB8888, 3 XRGB8888, 4 RGB565 |
+    | 12 | `present_flags` | the present flags you take |
+    | 16 | `align_x`, `align_y` (halfwords) | the grid the GPU copies in full, screen pixels (EtnaRender 16 x 4); rectangles off it get their edges another way |
+    | 20 | `src_rows` | a **linear** source's height must be a multiple of this (1: no rule). Tiled layouts imply their own padding; render-target padding (etnaviv's 4 rows) is EGL's, not this |
+    | 24 | `src_pitch_align` | a linear source's bytes a row must be a multiple of this |
+    | 28 | `page` | the page size import needs |
+    | 32 | `features` | bit 0 vsync queued; 1 sync objects (`in_sync`/`out_sync`); 2 FENCE and wait; 3 import and release; 4 -ESTALE; 5 present may give -EBUSY (keep a CPU path); 6 SCALE from a linear source |
+    | 36 | `max_rects` | rectangles one present takes (0: no limit). A program reading fewer than 40 bytes takes 256 |
+
+    The block is only ever added to at the end.
+  - **Reason 14, release:** close an import's handle, waiting for jobs still using it, as GEM_CLOSE does. A handle that isn't one (or was released) gives -EINVAL. A driver that doesn't import gives -ENOTTY.
+  - **What RISC3D does:** without bit 9, `RISC3D_Wait`, `RISC3D_GPUCaps` and `RISC3D_Release` give the program -ENOTTY (0.16's rules: probe and see). `RISC3D_GPUCaps` zeroes the buffer, rounds the size down to whole words, and clips and writes the size word itself.
+  - **Who answers what** (20 December 2026):
+
+    | Driver | layouts | present flags | align | features | max_rects |
+    |---|---|---|---|---|---|
+    | V3DRender 0.62 (to come) | &7 | &1E | 1 x 1 | &3E | its own |
+    | EtnaRender 0.23 on | &61 (&1E1 on a two-pipe GC2000) | &18 | 16 x 4 | &0C | 256 |
+    | PanRender 0.08 | 0 (no present yet) | 0 | 1 x 1 | 0 | 0 |
+
+  - **Programs reach them** through `RISC3D_Wait` (&5AF8D: r0 = context, r1 = fence, r2 = timeout), `RISC3D_GPUCaps` (&5AF8E: r0 = context or 0, r1 → buffer, r2 = size → r2 = bytes filled) and `RISC3D_Release` (&5AF8F: r0 = context, r1 = handle), each r0 = 0 or a negative errno; `lib/r3d_gpu.h` (client 0.15) has `r3d_wait`, `r3d_gpu_caps` and `r3d_release`. Error &823D02 if r0 isn't a RISC3D context. `test/gpu/gputest.c` tries each (`gputest draw` also presents a 64 x 64 square three times with `CPU_WROTE | FENCE`).
 - **Hardware:** only if you registered with flags bit 3. Write what you know
   about the GPU itself as lines of `label` TAB `value`, each ended by a
   line feed, then a 0. For example: `GPU` TAB `V3D 4.2, revision 14`,
@@ -420,7 +459,7 @@ between contexts (Linux3D 0.06 on).
 
 - [ ] Refuses to start, with a clear error, on any machine it isn't for, before touching hardware.
 - [ ] Registers at the end of initialisation. Removes itself in finalisation. Registers again on `Service_ModulePostInit` for RISC3D.
-- [ ] Entry: reasons 0 and 1, plus 2 for a command stream and 3 if flags bit 1; 9-11 (errnos, V clear) if flags bit 8. V and r0 for errors; r10, r11 and sp kept.
+- [ ] Entry: reasons 0 and 1, plus 2 for a command stream and 3 if flags bit 1; 9-11 (errnos, V clear) if flags bit 8; 12-14 if flags bit 9. V and r0 for errors; r10, r11 and sp kept.
 - [ ] Flags bit 2 only if contexts opened with open's r1 bit 0 really share objects, with names that don't clash and fences waited for across contexts.
 - [ ] Frees a context's resources on close, which may come from task closedown.
 - [ ] DRM device: Linux's requests and structures, 0 or a negated errno, the file from open. The few RISC OS differences above. Mesa's driver named in r6, and riscos-mesa asked to carry it.

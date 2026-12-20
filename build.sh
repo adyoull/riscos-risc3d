@@ -12,7 +12,8 @@
 #   out/rol-3d-host, out/r3dtest-host   the same two for the build machine
 #   out/rol-2d          Linux2D's helper (prototype; 64-bit ARM)
 # RISCOS_TOOLCHAIN: riscos-crossdev's toolchain/env, 1.14 or later (its
-#   UnixLib 5.0.3.12 has word-aligned data; from release 0.25).
+#   UnixLib 5.0.3.12 has word-aligned data; from release 0.25). Releases
+#   from !RISC3D 0.17-1 are built with 1.16 (UnixLib 5.0.3.14).
 #
 # Copyright (c) 2026 Andrew Youll. MIT licence (see LICENSE).
 set -euo pipefail
@@ -153,7 +154,7 @@ tools/mkdeb.sh >/dev/null
 # made. Earlier kits are listed below as a record of what each held; they
 # are kept if out/ still has them, and never remade, since their inputs
 # (the module, V3DRender) have moved on since.
-RELEASE_ZIP=${RELEASE_ZIP:-out/RISC3D-0.16-6.zip}
+RELEASE_ZIP=${RELEASE_ZIP:-out/RISC3D-0.17-1.zip}
 kit ()
 {
   if [ -e "$1" ]; then echo "kept $1"; return; fi
@@ -273,6 +274,7 @@ tools/mkclient.sh 0.13-4
 tools/mkclient.sh 0.13-5
 tools/mkclient.sh 0.14
 tools/mkclient.sh 0.14-1
+tools/mkclient.sh 0.15
 
 # Configure's plug-in, !RISC3DSetup (release 0.13 on)
 # (1.12 on) linked with crossdev 1.14's UnixLib (5.0.3.12)
@@ -858,5 +860,22 @@ kit out/RISC3D-0.16-6.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
   "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
   "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
   "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
+# !RISC3D 0.17-1 (20 Dec 2026): RISC3D 0.17 (Wait, GPUCaps, Release; flags bit 9),
+# EtnaRender 0.23 (CLEAN_SRC; 0.17's reasons 12-14).
+kit out/RISC3D-0.17-1.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
+  "third/EtnaRender/EtnaRender,ffa=GPU/EtnaRender,ffa" "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
 
 [ -e "$RELEASE_ZIP" ] || { echo "build.sh: $RELEASE_ZIP wasn't made" >&2; exit 1; }

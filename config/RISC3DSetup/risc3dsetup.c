@@ -9,6 +9,8 @@
    moment, as a program would. A DRM device (V3DRender) is drawn with
    Mesa's own driver inside each program, so there it says that.
 
+   1.15: built with riscos-crossdev 1.16 (UnixLib 5.0.3.14 inside); no
+   source change.
    1.14: the driver's own settings (RISC3D 0.14's RISC3D_Settings), in a
    "Driver settings" group: a field (or tick box) each, used at once by
    Set and kept in Choices:RISC3D.Settings as RISC3D$<driver>$<key>.

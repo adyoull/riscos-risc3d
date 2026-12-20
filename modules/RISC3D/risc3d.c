@@ -452,7 +452,7 @@ mod_swi (unsigned number, regs *r)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
 	  c += ctx[i].used;
-	r->r[0] = 16;
+	r->r[0] = 17;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -487,7 +487,7 @@ mod_swi (unsigned number, regs *r)
 		memset (drv[i].name, 0, sizeof drv[i].name);
 		memcpy (drv[i].name, s, l);
 		drv[i].r12 = r->r[2];
-		drv[i].flags = r->r[4] & 511;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6; 0.14: bit 7; 0.16: bit 8) */
+		drv[i].flags = r->r[4] & 1023;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6; 0.14: bit 7; 0.16: bit 8; 0.17: bit 9) */
 		drv[i].ioctl = drv[i].flags & 1 ? r->r[5] : 0;
 		drv[i].drm_name = drv[i].flags & 1 ? r->r[6] : 0;
 		drv[i].entry = r->r[1];
@@ -696,6 +696,83 @@ mod_swi (unsigned number, regs *r)
 	  r->r[1] = q.r[1];
 	else if (number == 12)
 	  r->r[1] = q.r[1], r->r[2] = q.r[2];
+	return 0;
+      }
+    case 13:				/* (0.17) Wait: r0 = context, r1 = fence, r2 = timeout (cs; 0 polls, -1 for ever) */
+    case 15:				/* (0.17) Release: r0 = context, r1 = handle from Import */
+      {
+	/* Driver reasons 12 and 14 (flags bit 9): r1 = the driver's file,
+	   r2 = fence or handle, r3 = timeout. 0 or a negative Linux errno
+	   in r0, V clear. The driver retries its own internal EINTR, so
+	   -EINTR means Escape. */
+	unsigned i = r->r[0] - 1;
+	if (i >= MAXCTX || !ctx[i].used)
+	  return ERR (err_handle);
+	int d = ctx[i].driver;
+	if (!drv[d].entry || (drv[d].flags & (1 | 512)) != (1 | 512))
+	  {
+	    r->r[0] = (unsigned) -25;	/* -ENOTTY */
+	    return 0;
+	  }
+	regs q = {{ number == 13 ? 12 : 14, ctx[i].handle, r->r[1], r->r[2] }};
+	oserror *e = call_driver (drv[d].entry, drv[d].r12, &q);
+	if (e)
+	  return e;
+	r->r[0] = q.r[0];
+	return 0;
+      }
+    case 14:				/* (0.17) GPUCaps: r0 = context or 0, r1 -> buffer, r2 = size -> r0 = 0 or -errno, r2 = bytes filled */
+      {
+	/* Driver reason 13: r1 = file (0 for r0 = 0: the driver new
+	   contexts get, which needs no file), r2 -> buffer, r3 = size ->
+	   r2 = bytes filled, whole words, with the block's size word
+	   (offset 0) set to the same. */
+	int d;
+	unsigned file = 0;
+	if (r->r[0])
+	  {
+	    unsigned i = r->r[0] - 1;
+	    if (i >= MAXCTX || !ctx[i].used)
+	      return ERR (err_handle);
+	    d = ctx[i].driver;
+	    file = ctx[i].handle;
+	  }
+	else
+	  {
+	    look_now ();
+	    d = best_driver ();
+	  }
+	unsigned size = r->r[2] & ~3u;
+	r->r[2] = 0;
+	if ((r->r[1] & 3) || (size && !r->r[1]))
+	  {
+	    r->r[0] = (unsigned) -22;	/* -EINVAL */
+	    return 0;
+	  }
+	if (d < 0 || !drv[d].entry || !(drv[d].flags & 512))
+	  {
+	    r->r[0] = (unsigned) -25;	/* -ENOTTY: 0.16's rules, probe and see */
+	    return 0;
+	  }
+	unsigned *buf = (unsigned *) r->r[1];
+	for (unsigned k = 0; k < size / 4; k++)
+	  buf[k] = 0;
+	regs q = {{ 13, file, r->r[1], size }};
+	oserror *e = call_driver (drv[d].entry, drv[d].r12, &q);
+	if (e)
+	  return e;
+	if ((int) q.r[0] < 0)
+	  {
+	    r->r[0] = q.r[0];
+	    return 0;
+	  }
+	unsigned got = q.r[2] & ~3u;
+	if (got > size)			/* (a driver that overstated it) */
+	  got = size;
+	if (got >= 4)
+	  buf[0] = got;
+	r->r[0] = 0;
+	r->r[2] = got;
 	return 0;
       }
     }

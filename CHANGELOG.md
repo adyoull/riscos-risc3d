@@ -2,6 +2,40 @@
 
 ## Unreleased (not in 0.45)
 
+### Test build !RISC3D 0.17-1 (20 Dec 2026, not published): RISC3D 0.17, client 0.15, EtnaRender 0.23
+
+- **RISC3D 0.17: a program presents through RISC3D alone,** with no DRM ioctl and no knowledge of the GPU (Strada's handoff `2026-12-20-strada-to-risc3d-present-per-driver-fixes.md`; the spec agreed with Strada, riscos-mesa, GTK, V3DRender, EtnaRender and PanRender in `2026-12-20-risc3d-0.17-unified-spec.md`).
+  - **Three SWIs:**
+    - `RISC3D_Wait` &5AF8D (r0 context, r1 fence, r2 timeout in cs);
+    - `RISC3D_GPUCaps` &5AF8E (r0 context or 0, r1 → buffer, r2 size → r2 bytes filled);
+    - `RISC3D_Release` &5AF8F (r0 context, r1 handle from Import).
+  - **Driver reasons** 12, 13 and 14, for drivers registered with flags bit 9 (RISC3D keeps bits 0-9 now). Without bit 9 the three SWIs give -ENOTTY. GPUCaps zeroes the buffer, keeps to whole words, and sets the block's size word itself.
+  - `RISC3D_Info` r0 = 17.
+- **Client 0.15** (`RISC3D-client-0.15.tgz`):
+  - **`lib/r3d_gpu.h`:**
+    - `r3d_wait`, `r3d_gpu_caps` and `r3d_release`;
+    - `struct r3d_gpu_caps` (40 bytes) and its `R3D_CAPS_*` bits;
+    - present flags `R3D_PRESENT_CPU_WROTE` (8) and `R3D_PRESENT_FENCE` (16).
+  - **Error numbers:** Linux's, named `R3D_EINTR` … `R3D_ESTALE`. The wrappers return them, so programs needn't compare against UnixLib's `<errno.h>`, whose ETIMEDOUT, ESTALE and EOPNOTSUPP differ (riscos-mesa's point).
+  - **`libRISC3D.a`** is built with riscos-crossdev 1.16.
+- **DRIVER-GUIDE:** reasons 12-14, and:
+  - CPU_WROTE: the writer can be any task, through any mapping, on any core;
+  - FENCE; the screen-only probe; -ESTALE once, for drawing presents only; queued vsync;
+  - EINTR retried inside the driver; -EIO for a job lost in a reset;
+  - the caps block, and who answers what.
+- **EtnaRender 0.23** (md5 181ca00f…), in place of 0.22. It does 0.17's reasons 12-14 and CPU_WROTE/FENCE, and 'R' 4 CLEAN_SRC for Strada. Kit 23 passed on the ARMX6: Check 22/22, PClean 16/16, Extras 23/23.
+- **Rebuilt with riscos-crossdev 1.16 (UnixLib 5.0.3.14),** so bumped: !RISC3DSetup 1.15 and !RISC3DStats 0.14, with no source change. !RISC3D's !Boot and !Run ensure RISC3D 0.17.
+- **gputest:** the new calls, a short caps buffer, a bad handle and a bad context. `gputest draw` imports a 64 x 64 buffer, presents it three times with CPU_WROTE | FENCE (changing it in between), waits on each fence, and releases it twice.
+- **Tested (20 Dec):**
+  - **ARMX6, RISC3D 0.17 with EtnaRender 0.24 in RAM:** every check passed.
+    - Caps: 40 bytes, layouts &1E1, flags &18, 16 x 4, features &0C, max_rects 256. The same with no context; 8 bytes into a 10-byte buffer, with the next word untouched.
+    - Wait on fence 0: 0.
+    - The three presents gave fences &421-&423; each wait returned 0, and the last colour (magenta) was on the screen.
+    - Release: 0. Again: -22.
+  - **Pi 4, RISC3D 0.17 with V3DRender 0.61 (no bit 9):** the 0.16 calls gave 0, the new ones -ENOTTY, and a bad context -9. `draw` was skipped, as it should be.
+  - **On both machines,** RISC3D 0.16 was put back afterwards.
+- **Waiting for:** V3DRender 0.62, to test the new calls on the Pi.
+
 - **RISC OS Allocations (17 Dec 2026):** EtnaRender &5B040 / &824000, PanRender &5B080 / &824100, VC4Render &5B0C0 / &824200. Also reserved: their module names and *commands, RISC3D's AppNames RISC3DSetup and RISC3DStats, and its ScrapDirs RISC3DPrbO, RISC3DProb and RISC3DSet. DRIVER-GUIDE's section 7 lists them. The drivers have been asked to move to the allocated numbers; README's "provisional" note for EtnaRender goes when its version that does arrives.
 
 - **Linux3D 0.08** (15 Dec 2026), from ROL's first GPU test of 0.07 on the owner's Pi 4 under RISC OS on Linux.

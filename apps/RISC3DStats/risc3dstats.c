@@ -15,6 +15,8 @@
    SWIs. A driver that gives no statistics, or no driver, is said so in
    the window.
 
+   0.14 (20 Dec 2026): built with riscos-crossdev 1.16 (UnixLib 5.0.3.14
+   inside); no source change.
    0.13 (15 Dec 2026): room for a driver name up to 63 characters in
    the title and the driver box (32 cut "Linux3D (Linux's graphics
    driver)" short: ROL's Pi 4 test, 15 Dec).
@@ -71,7 +73,7 @@
 #include <swis.h>
 #include "r3d_stats.h"
 
-#define VERSION "0.13 (15 Dec 2026)"
+#define VERSION "0.14 (20 Dec 2026)"
 #define RISC3D_Info 0x5AF80
 
 /* --- the samples ------------------------------------------------------ */

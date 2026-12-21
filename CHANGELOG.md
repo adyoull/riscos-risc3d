@@ -1,5 +1,103 @@
 # Changelog
 
+## Release 0.47 (21 Dec 2026): !RISC3D 0.19-1: RISC3D 0.19 (no-wait presents, CPU read, YUV video, convert), V3DRender 0.64, EtnaRender 0.30, client 0.17-1
+
+The first release published since 0.46. It includes the test builds 0.18-1 to 0.19-1, which were never published. The kit, RISC3D-0.19-1.zip, is 0.19-1's as tested (md5 7d7b2079…).
+
+- **What's in it:**
+  - **No-wait presents:** a present can wait on the GPU for another task's drawing (IN_FENCE), and `RISC3D_CPURead` makes GPU-written frames safe for the CPU to read.
+  - **YUV video:** decoders' I420/NV12 frames can be presented straight to the screen, converted and scaled by the GPU. That's the GC320 on the ARMX6, and the TFU on the Pi 4 (NV12).
+  - **Convert:** `RISC3D_Convert` converts a frame into an RGB buffer for GL.
+- **Settled by handoff** with EtnaRender, V3DRender, riscos-mesa, riscos-ffmpeg, ReelHWAccel and the web browser project.
+- **On the ARMX6,** the 2D core is used only when Configure's driver setting "Use the 2D core for video" is on. It's off by default.
+- **Installed from the kit on both machines (21 Dec):**
+  - **Pi 4 (15:27), RISC3D 0.19 + V3DRender 0.64:** `gputest draw` passed: caps &5F / &FE / &1BE, NV12 present, IN_FENCE, CPU read. Desktop 2D stayed on, with 0 MMU errors.
+  - **ARMX6 (14:08), RISC3D 0.19 + EtnaRender 0.30:** `gputest draw` passed: caps 44 bytes, features &38C; I420 and NV12 presents; convert with a worst error of 1; full range and a tiled destination refused.
+  - **The old `!RISC3D` folders** are kept in `$.Test.R047bak` on each machine.
+
+
+### Test build !RISC3D 0.19-1 (21 Dec 2026, not published): RISC3D 0.19 (RISC3D_Convert), EtnaRender 0.30, client 0.17-1
+
+- **RISC3D 0.19:** `RISC3D_Convert` (&5AF91: r0 context, r1 → `struct r3d_convert` → r0 = 0 or -errno, r1 = fence), driver reason 16, flags bit 11 (RISC3D keeps bits 0-11). `RISC3D_Info` r0 = 19. A YUV frame is converted and scaled into an RGB buffer, for GL to sample, by GPU work the driver writes itself. This is the last RISC3D step of the agreed YUV design.
+- **EtnaRender 0.30** (md5 c62caee7…), in place of 0.28:
+  - reason 16 on the GC320: linear destinations; parts of a frame; always queued; `in_fence`;
+  - no CPU waits between its two cores: work from either core waits in the other's queue and is released from its interrupt.
+  - Its kit 31 passed on the ARMX6, the real 1080p VPU frame included.
+- **Client 0.17-1:** `r3d_convert` also takes the fence from r1.
+- **gputest:** with caps CONVERT, `draw` converts the 64 x 64 I420 ramp into a linear XRGB8888 buffer, waits, CPU-reads it, and checks the pixels (within 4). It also has a layout outside `convert_layouts` refused.
+- **README and DRIVER-GUIDE:** RISC3D_Convert and reason 16.
+
+### Test build !RISC3D 0.18-4 (21 Dec 2026, not published): V3DRender 0.64, gputest with NV12
+
+- **gputest:** the YUV present check uses whichever of I420 and NV12 the caps offer, or both. V3DRender 0.64 takes NV12 only, because the Pi 4's TFU can't read I420.
+- **DRIVER-GUIDE:**
+  - a driver may take NV12 without I420, so programs check each format bit, and decoders on the Pi should be asked for NV12;
+  - who-answers rows for V3DRender 0.64 (formats &5F, present flags &FE) and EtnaRender 0.28 (formats &7F, present flags &7E).
+- **Tested on the Pi 4 (21 Dec, 13:08), RISC3D 0.18 + V3DRender 0.64:** every `gputest draw` check passed.
+  - Caps: formats &5F, present flags &FE.
+  - NV12 at BT.601: fence &20000006, waited to 0. BT.709 scaled to 96 x 48, bilinear: 0.
+  - IN_FENCE across contexts and CPURead: as before.
+  - Release 0.46's RISC3D 0.17 and V3DRender 0.62 were loaded back, with 2D on and 0 MMU errors.
+- **V3DRender 0.64** (md5 8ee41bad…) passed its own YUVTest on the Pi with RISC3D 0.17: a 1080p NV12 frame within 1 of the CPU's conversion, at 6 ms a frame. CPURead now gives -EFAULT. It's in GPU in place of 0.63.
+
+### Test build !RISC3D 0.18-3 (21 Dec 2026, not published): EtnaRender 0.28, client 0.17 (YUV video)
+
+- **EtnaRender 0.28** (md5 b650b06c…), in place of 0.25. It brings the i.MX6's GC320 2D core into play for YUV video, as settled by handoff with EtnaRender, V3DRender, riscos-mesa, riscos-ffmpeg and ReelHWAccel (`2026-12-21-risc3d-yuv-video-gpu-design-proposal.md` and its amendments). The owner gave the go.
+  - **RISC3D_Present with an I420 or NV12 source** converts and scales it straight onto the screen. BT.601 or BT.709, video range only, bilinear scaling.
+  - **The GC320 has its own queue and interrupt (42),** with one fence sequence across both cores and in-fences either way.
+  - **It gives way to Turbo Graphics.**
+  - **Setting `video2d`,** "Use the 2D core for video", is off by default. It's shown in Configure's RISC3D page under the driver's settings.
+  - **EtnaRender's kit 28** passed on the ARMX6: a 720p conversion takes 6.4 ms.
+- **Client 0.17:**
+  - `struct r3d_present_yuv` (72 bytes); `R3D_FMT_I420`, `R3D_FMT_NV12` and the other fourccs; `R3D_PRESENT_BT709`, `R3D_PRESENT_FULL_RANGE`;
+  - `struct r3d_gpu_caps` grows to 44 bytes (`convert_layouts`); `R3D_CAPS_FMT_I420`/`NV12`, `R3D_CAPS_CONVERT`, `R3D_CAPS_2D_GONE`; `R3D_ENODEV`;
+  - `struct r3d_convert` (92 bytes, with `in_fence` and `dst_padded_height`) and `r3d_convert()`, for RISC3D 0.19's `RISC3D_Convert` (&5AF91). Until then it gives -ENOTTY.
+  - `R3D_LAYOUT_SAND128` (10) is reserved.
+- **DRIVER-GUIDE:** YUV sources, and reason 16, convert (RISC3D 0.19, flags bit 11).
+- **gputest:** with caps formats bit 5, `draw` also presents a 64 x 64 I420 frame (BT.601, then BT.709 scaled to 96 x 48) and checks full range is refused where it isn't offered.
+- **RISC3D module:** unchanged (0.18).
+
+### Test build !RISC3D 0.18-2 (21 Dec 2026, not published): V3DRender 0.63
+
+- **V3DRender 0.63** (md5 555f4ba4…), in place of 0.62:
+  - IN_FENCE, with every job of the present depending on the fence on the GPU;
+  - fences GPU-wide; a fence from the future gives -EINVAL;
+  - reason 15 by address, reaching every core;
+  - caps: present flags &3E, features &1BE.
+  - **A fix:** RISC3D_Wait now leaves GPU-written cached buffers fresh for the CPU when it returns (0.62 did that only at the file's next request).
+- **On the Pi 4, RISC3D 0.18 + V3DRender 0.63 (21 Dec, 04:25):** `gputest draw` passed every check.
+  - IN_FENCE: &20000004 presented from the second context gave 0, and its fence waited to 0.
+  - The cross-context wait gave 0; a future fence gave -22.
+  - CPURead gave 0.
+  - Release 0.46's RISC3D 0.17 and V3DRender 0.62 were loaded back afterwards, with 2D on.
+- **DRIVER-GUIDE:**
+  - reason 15 can't lean on end-of-job invalidation;
+  - reason 12 must leave cached buffers fresh;
+  - V3DRender 0.63's row in the who-answers table.
+
+### Test build !RISC3D 0.18-1 (20 Dec 2026, not published): RISC3D 0.18 (CPURead), EtnaRender 0.25 (IN_FENCE), client 0.16
+
+- **What it's for:** a program can present a frame that another task's GPU work drew without waiting for that work first, and the CPU can read GPU-written frames safely afterwards. The web browser project's handoff on BBC News scrolling found its compositor waiting about 60 ms a frame for the GPU before sending each frame on. Settled with EtnaRender in `2026-12-20-risc3d-in-fence-settled-cpuread-0.18.md`.
+- **RISC3D 0.18:** `RISC3D_CPURead` (&5AF90: r0 context, r1 address, r2 length), driver reason 15, flags bit 10. RISC3D keeps bits 0-10. `RISC3D_Info` r0 = 18. The call makes bytes the GPU wrote visible to the CPU, after a wait has seen the job finish. It's a new SWI, not a Wait flag, because RISC3D 0.17 would drop a flag silently: a program would then believe it had invalidated when it hadn't.
+- **Client 0.16:**
+  - `R3D_PRESENT_IN_FENCE` (32): `in_sync` carries a fence of this GPU, from any context, and the copy reads the source only after it has passed. The block stays 64 bytes, so RISC3D 0.17 passes it through too.
+  - `R3D_CAPS_IN_FENCE` (bit 7) and `R3D_CAPS_CPU_READ` (bit 8);
+  - `r3d_cpu_read`; `R3D_EFAULT`;
+  - a note not to set CPU_WROTE on frames the GPU drew.
+- **EtnaRender 0.25** (md5 0aa19a7a…), in place of 0.24: IN_FENCE (on the GPU path by queue order alone), reason 15, caps features &18C. Its kit 25 passed on the ARMX6, including an in-fence test modelled on the browser's flow.
+- **DRIVER-GUIDE:** IN_FENCE, reason 15, caps bits 7 and 8, and EtnaRender 0.25's row.
+- **gputest:**
+  - CPURead: 16 KB, 0 bytes, a bad context;
+  - with caps bit 7, `draw` also presents from a second context with the first context's fence as its in-fence and no wait between, waits on the first context's fence from the second, and has a fence not yet issued refused.
+- **Tested (20 Dec, 23:50):**
+  - **ARMX6, RISC3D 0.18 + EtnaRender 0.25:** every check passed.
+    - Caps: present flags &38, features &18C.
+    - CPURead: 0.
+    - IN_FENCE across contexts: fence &36E presented from the second context gave 0, and its own fence waited to 0.
+    - The cross-context wait: 0. A future fence: -22.
+  - **Pi 4, RISC3D 0.18 + V3DRender 0.62 (no bit 10):** CPURead gave -25, the IN_FENCE part was skipped, and everything else passed.
+  - **On both machines,** RISC3D 0.17 from `!RISC3D` was loaded back afterwards.
+
 ## Release 0.46 (20 Dec 2026): !RISC3D 0.17-2: RISC3D 0.17 (wait, GPU caps, release), V3DRender 0.62, EtnaRender 0.24, client 0.15-1
 
 The first release published since 0.45. It includes the test builds 0.17-1 and 0.17-2, which were never published. The kit, RISC3D-0.17-2.zip, is 0.17-2's as tested (md5 6a61db87…).

@@ -7,7 +7,7 @@ above it, 3D drivers below it. Programs use Mesa as they do now; where a
 driver is registered the drawing is done by the machine's GPU driver, and
 where none is, Mesa draws in software as before.
 
-**Release 0.46, 20 December 2026.** New in 0.46: programs can show frames on the screen through RISC3D alone, on either GPU, with RISC3D 0.17's calls for waiting, asking what the GPU can do, and freeing memory; V3DRender 0.62 and EtnaRender 0.24 answer them. New in 0.27 to 0.45: **!RISC3DStats**, a live
+**Release 0.47, 21 December 2026.** New in 0.47: video. Programs can show a decoder's YUV frames straight on the screen, converted and scaled by the GPU (the ARMX6's 2D core, the Pi 4's TFU), or have them converted into RGB for GL (RISC3D 0.19's RISC3D_Convert); and a present can wait on the GPU for another task's drawing instead of the program waiting (RISC3D 0.18). V3DRender 0.64 and EtnaRender 0.30 answer them. New in 0.46: programs can show frames on the screen through RISC3D alone, on either GPU, with RISC3D 0.17's calls for waiting, asking what the GPU can do, and freeing memory. New in 0.27 to 0.45: **!RISC3DStats**, a live
 monitor of what the GPU is doing, with its performance counters, a Stats
 button in Configure's RISC3D page that opens it, a stats panel drawn into
 games' own frames ([docs/HUD.md](docs/HUD.md)), driver settings in Configure's RISC3D page, and V3DRender 0.61. Earlier releases
@@ -240,6 +240,8 @@ draws straight into the window's sprite or into screen memory.
 | `RISC3D_Wait` (&5AF8D, 0.17 on) | r0 = context, r1 = fence (from a present with `R3D_PRESENT_FENCE`), r2 = timeout in cs (0 polls, -1 until done) | r0 = 0 done, -ETIMEDOUT (-110), -EIO (-5: lost in a GPU reset), -EINTR (-4: ask again) |
 | `RISC3D_GPUCaps` (&5AF8E, 0.17 on) | r0 = context, or 0 for the driver a new context gets; r1 → buffer, r2 = size | r0 = 0 or a negative errno, r2 = bytes filled: `struct r3d_gpu_caps` (`lib/r3d_gpu.h`): layouts, formats, present flags, copy grid, source rules, features, most rectangles a present |
 | `RISC3D_Release` (&5AF8F, 0.17 on) | r0 = context, r1 = handle from Import | r0 = 0 or a negative errno: frees the buffer once the GPU is done with it |
+| `RISC3D_CPURead` (&5AF90, 0.18 on) | r0 = context, r1 = address, r2 = length | r0 = 0 or a negative errno: after a wait, makes bytes the GPU wrote visible to the CPU before it reads them |
+| `RISC3D_Convert` (&5AF91, 0.19 on) | r0 = context, r1 → `struct r3d_convert` | r0 = 0 or a negative errno, r1 = fence: a YUV frame converted (and scaled) into an RGB buffer on the GPU, for GL to draw with |
 | `RISC3D_Statistics` (&5AF87, 0.12 on) | r0 = 0, r1 -> buffer (word aligned), r2 = size | r2 = size needed, r3 -> the driver's name: what the driver has done (`lib/r3d_stats.h`): engines' jobs and busy time, memory, clocks, temperature, and each program's share. Error &823D05 if the driver doesn't give them. !RISC3DStats shows them |
 | `RISC3D_Describe` (&5AF85, 0.09 on) | r0 = 0, r1 -> buffer, r2 = size | r2 = size needed, r3 -> the driver's name: the driver's own lines about its GPU ("label TAB value" per line) |
 

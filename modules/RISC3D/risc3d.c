@@ -452,7 +452,7 @@ mod_swi (unsigned number, regs *r)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
 	  c += ctx[i].used;
-	r->r[0] = 17;
+	r->r[0] = 19;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -487,7 +487,7 @@ mod_swi (unsigned number, regs *r)
 		memset (drv[i].name, 0, sizeof drv[i].name);
 		memcpy (drv[i].name, s, l);
 		drv[i].r12 = r->r[2];
-		drv[i].flags = r->r[4] & 1023;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6; 0.14: bit 7; 0.16: bit 8; 0.17: bit 9) */
+		drv[i].flags = r->r[4] & 4095;	/* (0.09: bit 3; 0.10: bit 4; 0.12: bit 5; 0.13: bit 6; 0.14: bit 7; 0.16: bit 8; 0.17: bit 9; 0.18: bit 10; 0.19: bit 11) */
 		drv[i].ioctl = drv[i].flags & 1 ? r->r[5] : 0;
 		drv[i].drm_name = drv[i].flags & 1 ? r->r[6] : 0;
 		drv[i].entry = r->r[1];
@@ -715,6 +715,51 @@ mod_swi (unsigned number, regs *r)
 	    return 0;
 	  }
 	regs q = {{ number == 13 ? 12 : 14, ctx[i].handle, r->r[1], r->r[2] }};
+	oserror *e = call_driver (drv[d].entry, drv[d].r12, &q);
+	if (e)
+	  return e;
+	r->r[0] = q.r[0];
+	return 0;
+      }
+    case 17:				/* (0.19) Convert: r0 = context, r1 -> struct r3d_convert -> r0 = 0 or -errno, r1 = fence */
+      {
+	/* Driver reason 16 (flags bit 11): r1 = file, r2 -> the block (in
+	   the caller's context) -> r0, r1 = the fence. A YUV frame to RGB
+	   in another buffer, by driver-written GPU work only. */
+	unsigned i = r->r[0] - 1;
+	if (i >= MAXCTX || !ctx[i].used)
+	  return ERR (err_handle);
+	int d = ctx[i].driver;
+	if (!drv[d].entry || (drv[d].flags & (1 | 2048)) != (1 | 2048))
+	  {
+	    r->r[0] = (unsigned) -25;	/* -ENOTTY */
+	    r->r[1] = 0;
+	    return 0;
+	  }
+	regs q = {{ 16, ctx[i].handle, r->r[1] }};
+	oserror *e = call_driver (drv[d].entry, drv[d].r12, &q);
+	if (e)
+	  return e;
+	r->r[0] = q.r[0];
+	r->r[1] = (int) q.r[0] < 0 ? 0 : q.r[1];
+	return 0;
+      }
+    case 16:				/* (0.18) CPURead: r0 = context, r1 = address, r2 = length */
+      {
+	/* Driver reason 15 (flags bit 10): r1 = file, r2 = address, r3 =
+	   length, in the caller's context. The CPU is about to read bytes
+	   the GPU wrote (after a wait has seen the fence pass): the driver
+	   makes them visible to it. 0 or a negative Linux errno, V clear. */
+	unsigned i = r->r[0] - 1;
+	if (i >= MAXCTX || !ctx[i].used)
+	  return ERR (err_handle);
+	int d = ctx[i].driver;
+	if (!drv[d].entry || (drv[d].flags & (1 | 1024)) != (1 | 1024))
+	  {
+	    r->r[0] = (unsigned) -25;	/* -ENOTTY */
+	    return 0;
+	  }
+	regs q = {{ 15, ctx[i].handle, r->r[1], r->r[2] }};
 	oserror *e = call_driver (drv[d].entry, drv[d].r12, &q);
 	if (e)
 	  return e;

@@ -7,10 +7,20 @@
    on fence 0, a release of a handle that isn't one. With a driver that
    answers them the checks give 0; with one that doesn't (or an older
    RISC3D) the call gives -ENOTTY (-25). A bad context gives -EBADF (-9).
+   (0.18) CPURead on a buffer, of 0 bytes, and on a bad context.
    "gputest draw" also imports a 64x64 buffer the CPU writes, presents it
    at the screen's top left with CPU_WROTE | FENCE three times (changing
    it between), waits on each fence and releases it, then asks the Wimp
-   to redraw the screen so the square doesn't stay.
+   to redraw the screen so the square doesn't stay. With a driver that
+   offers IN_FENCE (caps bit 7) it also presents from a second context
+   with the first context's fence as its in-fence and no wait between,
+   waits on the first's fence from the second, and has a fence not yet
+   issued refused. (client 0.17) With caps formats bit 5 it also presents
+   a 64 x 64 I420 frame (BT.601, then BT.709 scaled to 96 x 48), and
+   checks full range is refused where present_flags lacks it. (RISC3D
+   0.19) With caps CONVERT, it converts the I420 frame into a linear
+   XRGB8888 buffer, waits, CPU-reads it and checks the pixels, and has a
+   layout outside convert_layouts refused.
    Copyright (c) 2026 Andrew Youll. MIT licence (see LICENSE). */
 #include <stdio.h>
 #include <string.h>
@@ -33,6 +43,7 @@
   } while (0)
 
 static uint32_t pix[64 * 64] __attribute__ ((aligned (4096)));
+static uint8_t yuv[8192] __attribute__ ((aligned (4096)));	/* 64 x 64 I420: Y 4096, U 1024, V 1024 */
 
 static void
 show_caps (const char *what, int e, const struct r3d_gpu_caps *c, uint32_t filled)
@@ -52,7 +63,9 @@ main (int argc, char **argv)
 {
   unsigned o[8];
   int bad = 0, draw = argc > 1 && !strcmp (argv[1], "draw");
-  _Static_assert (sizeof (struct r3d_gpu_caps) == 40, "caps block");
+  _Static_assert (sizeof (struct r3d_gpu_caps) == 44, "caps block");
+  _Static_assert (sizeof (struct r3d_present_yuv) == 72, "YUV present block");
+  _Static_assert (sizeof (struct r3d_convert) == 92, "convert block");
   _Static_assert (sizeof (struct r3d_present) == 64, "present block");
   SWI (0x5AF80, 0, 0, 0, o);		/* RISC3D_Info */
   if (o[7])
@@ -104,7 +117,7 @@ main (int argc, char **argv)
   e = r3d_gpu_caps (ctx, &c, sizeof c, &filled);
   show_caps ("caps", e, &c, filled);
   caps_ok = e == 0;
-  if (e == 0 && (filled < 36 || filled > 40 || filled & 3 || c.size != filled))
+  if (e == 0 && (filled < 36 || filled > 44 || filled & 3 || c.size != filled))
     printf ("  bad: size word %u, filled %u\n", c.size, filled), bad++;
   if (e != 0 && e != -R3D_ENOTTY)
     bad++;
@@ -130,6 +143,20 @@ main (int argc, char **argv)
     bad++;
   e = r3d_wait (999, 0, 0);
   printf ("wait on a bad context: %d (expected -9)\n", e);
+  if (e != -R3D_EBADF)
+    bad++;
+
+  /* 0.18 */
+  e = r3d_cpu_read (ctx, pix, sizeof pix);
+  printf ("CPU read of 16 KB: %d (expected 0, or -25)\n", e);
+  if (e != 0 && e != -R3D_ENOTTY)
+    bad++;
+  e = r3d_cpu_read (ctx, pix, 0);
+  printf ("CPU read of 0 bytes: %d\n", e);
+  if (e != 0 && e != -R3D_ENOTTY)
+    bad++;
+  e = r3d_cpu_read (999, pix, 16);
+  printf ("CPU read on a bad context: %d (expected -9)\n", e);
   if (e != -R3D_EBADF)
     bad++;
 
@@ -163,6 +190,72 @@ main (int argc, char **argv)
 	  if ((pe && pe != -R3D_EBUSY && pe != -R3D_ESTALE) || we)
 	    bad++;
 	}
+      /* (0.18 drivers) IN_FENCE: a fence from this context, presented
+	 through a second one with no wait between, then one from the
+	 future, which must be refused. */
+      if (e == 0 && (c.features & R3D_CAPS_IN_FENCE))
+	{
+	  unsigned o2[8];
+	  SWI (0x5AF82, 0, 0, 0, o2);	/* RISC3D_Open */
+	  unsigned ctx2 = o2[0];
+	  uint32_t h2 = 0, a2 = 0;
+	  int e2 = r3d_import (ctx2, pix, sizeof pix, 0, &h2, &a2);
+	  printf ("second context %u: import %d, handle %u\n", ctx2, e2, h2);
+	  if (e2)
+	    bad++;
+	  for (int y = 0; y < 64; y++)
+	    for (int x = 0; x < 64; x++)
+	      pix[y * 64 + x] = 0x00FFFF;
+	  struct r3d_present_rect r = { 0, 0, 64, 64, 0, 0 };
+	  memset (&p, 0, sizeof p);
+	  p.size = sizeof p;
+	  p.handle = h;
+	  p.format = 0x34324258;
+	  p.layout = R3D_LAYOUT_LINEAR;
+	  p.pitch = 64 * 4;
+	  p.width = p.height = 64;
+	  p.flags = R3D_PRESENT_CPU_WROTE | R3D_PRESENT_FENCE;
+	  p.rect_count = 1;
+	  p.rects = &r;
+	  int pe = r3d_present (ctx, &p);
+	  uint32_t f1 = p.fence;
+	  printf ("present (first context, no wait): %d, fence &%X\n", pe, f1);
+	  if (pe)
+	    bad++;
+	  if (e2 == 0 && pe == 0)
+	    {
+	      p.handle = h2;
+	      p.flags = R3D_PRESENT_IN_FENCE | R3D_PRESENT_FENCE;
+	      p.in_sync = f1;
+	      p.fence = 0;
+	      int pe2 = r3d_present (ctx2, &p);
+	      int we2 = pe2 == 0 ? r3d_wait (ctx2, p.fence, 100) : 0;
+	      printf ("present with IN_FENCE &%X (second context): %d, fence &%X, wait %d\n", f1, pe2, p.fence, we2);
+	      if (pe2 || we2)
+		bad++;
+	      int wx = r3d_wait (ctx2, f1, 100);
+	      printf ("wait in the second context on the first's fence: %d\n", wx);
+	      if (wx)
+		bad++;
+	      p.in_sync = f1 + 0x100000;
+	      p.flags = R3D_PRESENT_IN_FENCE;
+	      int pf = r3d_present (ctx2, &p);
+	      printf ("present with a fence not yet issued: %d (expected -22)\n", pf);
+	      if (pf != -R3D_EINVAL)
+		bad++;
+	      e2 = r3d_cpu_read (ctx2, pix, sizeof pix);
+	      printf ("CPU read after the wait: %d\n", e2);
+	      if (e2 && e2 != -R3D_ENOTTY)
+		bad++;
+	      e2 = r3d_release (ctx2, h2);
+	      printf ("release in the second context: %d\n", e2);
+	      if (e2)
+		bad++;
+	    }
+	  SWI (0x5AF83, ctx2, 0, 0, o2);	/* RISC3D_Close */
+	}
+      else if (e == 0)
+	printf ("IN_FENCE: not offered (caps bit 7 clear)\n");
       if (e == 0)
 	{
 	  e = r3d_release (ctx, h);
@@ -174,6 +267,138 @@ main (int argc, char **argv)
 	  if (e == 0)
 	    bad++;
 	}
+      /* (client 0.17) a YUV present: 64 x 64 I420, a grey ramp in Y,
+	 neutral chroma, to the screen's top left, then refused full range
+	 if the driver doesn't take it. */
+      for (int nv = 0; nv < 2; nv++)
+      if (c.formats & (nv ? R3D_CAPS_FMT_NV12 : R3D_CAPS_FMT_I420))
+	{
+	  for (int y = 0; y < 64; y++)
+	    for (int x = 0; x < 64; x++)
+	      yuv[y * 64 + x] = (uint8_t) (16 + x * 3);
+	  memset (yuv + 4096, 128, 2048);	/* neutral chroma: as I420 or NV12 */
+	  uint32_t hy = 0, ay = 0;
+	  int ey = r3d_import (ctx, yuv, sizeof yuv, R3D_IMPORT_NO_CPU_WRITES, &hy, &ay);
+	  printf ("YUV: import 8 KB (CPU wrote it first): %d, handle %u\n", ey, hy);
+	  if (ey)
+	    bad++;
+	  else
+	    {
+	      struct r3d_present_rect r = { 0, 0, 64, 64, 0, 0 };
+	      struct r3d_present_yuv y;
+	      memset (&y, 0, sizeof y);
+	      y.p.size = sizeof y;
+	      y.p.handle = hy;
+	      y.p.format = nv ? R3D_FMT_NV12 : R3D_FMT_I420;
+	      y.p.layout = R3D_LAYOUT_LINEAR;
+	      y.p.pitch = 64;
+	      y.p.pitch2 = nv ? 64 : 32;
+	      y.p.width = y.p.height = 64;
+	      y.p.flags = R3D_PRESENT_FENCE;
+	      y.p.rect_count = 1;
+	      y.p.rects = &r;
+	      y.plane1 = 4096;
+	      y.plane2 = nv ? 0 : 5120;
+	      int pe = r3d_present (ctx, &y.p);
+	      int we = pe == 0 ? r3d_wait (ctx, y.p.fence, 100) : 0;
+	      printf ("YUV present (%s, BT.601): %d, fence &%X, wait %d\n", nv ? "NV12" : "I420", pe, y.p.fence, we);
+	      if ((pe && pe != -R3D_ENODEV) || we)
+		bad++;
+	      y.p.flags = R3D_PRESENT_FENCE | R3D_PRESENT_BT709 | R3D_PRESENT_SCALE | R3D_PRESENT_BILINEAR;
+	      y.p.scaled_width = 96;
+	      y.p.scaled_height = 48;
+	      y.p.fence = 0;
+	      pe = r3d_present (ctx, &y.p);
+	      we = pe == 0 ? r3d_wait (ctx, y.p.fence, 100) : 0;
+	      printf ("YUV present (BT.709, scaled to 96 x 48, bilinear): %d, wait %d\n", pe, we);
+	      if ((pe && pe != -R3D_ENODEV) || we)
+		bad++;
+	      if (!(c.present_flags & R3D_PRESENT_FULL_RANGE))
+		{
+		  y.p.flags = R3D_PRESENT_FULL_RANGE;
+		  pe = r3d_present (ctx, &y.p);
+		  printf ("YUV present, full range (not offered): %d (expected -22)\n", pe);
+		  if (pe != -R3D_EINVAL)
+		    bad++;
+		}
+	      e = r3d_release (ctx, hy);
+	      if (e)
+		bad++;
+	    }
+	}
+      /* (RISC3D 0.19) convert: the 64 x 64 I420 grey ramp into a linear
+	 XRGB8888 buffer (pix), waited for, made visible to the CPU, and
+	 checked: neutral chroma, so R = G = B = (Y - 16) * 255 / 219. */
+      if ((c.features & R3D_CAPS_CONVERT) && (c.formats & R3D_CAPS_FMT_I420))
+	{
+	  for (int y = 0; y < 64; y++)
+	    for (int x = 0; x < 64; x++)
+	      yuv[y * 64 + x] = (uint8_t) (16 + x * 3);
+	  memset (yuv + 4096, 128, 2048);
+	  memset (pix, 0, sizeof pix);
+	  uint32_t hs = 0, hd = 0, as = 0, ad = 0;
+	  int es = r3d_import (ctx, yuv, sizeof yuv, R3D_IMPORT_NO_CPU_WRITES, &hs, &as);
+	  int ed = r3d_import (ctx, pix, sizeof pix, R3D_IMPORT_NO_CPU_WRITES, &hd, &ad);
+	  printf ("convert: imports %d, %d\n", es, ed);
+	  if (es || ed)
+	    bad++;
+	  else
+	    {
+	      struct r3d_convert cv;
+	      memset (&cv, 0, sizeof cv);
+	      cv.size = sizeof cv;
+	      cv.src_handle = hs;
+	      cv.src_format = R3D_FMT_I420;
+	      cv.src_pitch = 64;
+	      cv.plane1 = 4096;
+	      cv.plane2 = 5120;
+	      cv.pitch2 = 32;
+	      cv.src_width = cv.src_height = 64;
+	      cv.dst_handle = hd;
+	      cv.dst_pitch = 256;
+	      cv.dst_format = R3D_FMT_XRGB8888;
+	      cv.dst_layout = R3D_LAYOUT_LINEAR;
+	      cv.dst_width = cv.dst_height = 64;
+	      cv.flags = R3D_CONVERT_FENCE;
+	      int ce = r3d_convert (ctx, &cv);
+	      int we = ce == 0 ? r3d_wait (ctx, cv.fence, 100) : 0;
+	      int re = ce == 0 ? r3d_cpu_read (ctx, pix, sizeof pix) : 0;
+	      int worst = 0;
+	      for (int y = 0; ce == 0 && y < 64; y += 7)
+		for (int x = 0; x < 64; x++)
+		  {
+		    int want = (x * 3) * 255 / 219;
+		    if (want > 255)
+		      want = 255;
+		    uint32_t px = pix[y * 64 + x];
+		    for (int k = 0; k < 24; k += 8)
+		      {
+			int d = (int) ((px >> k) & 255) - want;
+			if (d < 0)
+			  d = -d;
+			if (d > worst)
+			  worst = d;
+		      }
+		  }
+	      printf ("convert 64 x 64 I420 to XRGB8888: %d, fence &%X, wait %d, CPU read %d, worst error %d\n",
+		      ce, cv.fence, we, re, worst);
+	      if (ce || we || (re && re != -R3D_ENOTTY) || worst > 4)
+		bad++;
+	      cv.dst_layout = R3D_LAYOUT_VIV_TILED;
+	      int te = c.convert_layouts & (1u << R3D_LAYOUT_VIV_TILED) ? -R3D_EINVAL : r3d_convert (ctx, &cv);
+	      printf ("convert to a layout not in convert_layouts: %d (expected -22)\n", te);
+	      if (te != -R3D_EINVAL)
+		bad++;
+	      r3d_release (ctx, hs);
+	      r3d_release (ctx, hd);
+	    }
+	}
+      else
+	printf ("convert: not offered now (caps CONVERT clear)\n");
+
+      if (!(c.formats & (R3D_CAPS_FMT_I420 | R3D_CAPS_FMT_NV12)))
+	printf ("YUV present: not offered now (caps formats bits 5 and 6 clear: a driver setting off?)\n");
+
       /* The square went straight to the screen, behind the Wimp's back:
 	 have the desktop redrawn so it doesn't stay there. */
       {

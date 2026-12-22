@@ -75,7 +75,7 @@
 #endif
 #define RO_UID 1000
 #define RO_GID 1000
-#define ROL3D_VERSION "0.21"
+#define ROL3D_VERSION "0.22"
 /* a context's own state: one thread each (shared contexts, 0.20) */
 #define TLS __thread
 /* what the library may send (OP_CONTEXT's reply, word 3): 6 = 0.6's
@@ -589,8 +589,22 @@ make_context (int desktop)
 /* --- the surface: a framebuffer object of ours that is the program's
    framebuffer 0 ---------------------------------------------------------- */
 
-static TLS GLuint fbo, fb_depth, app_fb;
+static TLS GLuint fbo, fb_depth;
+/* the framebuffers the program has bound, to draw to and to read from
+   (0: ours). (0.22: the read one is kept too; before, showing a frame
+   bound both to the one drawn to) */
+static TLS GLuint app_fb, app_rfb;
 static TLS int fb_w, fb_h;
+
+/* (0.22) the program's framebuffers bound again, after ours */
+static void
+app_bind (void)
+{
+  GLuint d = app_fb ? app_fb : fbo, r = app_rfb ? app_rfb : fbo;
+  gl.BindFramebuffer (GL_FRAMEBUFFER, d);
+  if (r != d)				/* (only where READ is a target: it was bound so) */
+    gl.BindFramebuffer (GL_READ_FRAMEBUFFER, r);
+}
 
 static void
 surface (int w, int h)
@@ -627,12 +641,32 @@ surface (int w, int h)
     }
   fb_w = w;
   fb_h = h;
-  gl.BindFramebuffer (GL_FRAMEBUFFER, app_fb ? app_fb : fbo);
-  if (desktop_gl && gl.DrawBuffer && !app_fb)
+  /* (a framebuffer object starts drawing to and reading from colour
+     attachment 0, and keeps what the program sets after) */
+  app_bind ();
+}
+
+/* (0.22) our framebuffer's read buffer for a frame's copy: colour
+   attachment 0 whatever the program set (GL_NONE, say); its own back
+   after. Our framebuffer is bound to read from */
+static GLint
+read_buffer_ours (void)
+{
+  GLint was = GL_COLOR_ATTACHMENT0;
+  if (desktop_gl && gl.ReadBuffer)
     {
-      gl.DrawBuffer (GL_COLOR_ATTACHMENT0);
-      gl.ReadBuffer (GL_COLOR_ATTACHMENT0);
+      gl.GetIntegerv (GL_READ_BUFFER, &was);
+      if (was != GL_COLOR_ATTACHMENT0)
+	gl.ReadBuffer (GL_COLOR_ATTACHMENT0);
     }
+  return was;
+}
+
+static void
+read_buffer_back (GLint was)
+{
+  if (was != GL_COLOR_ATTACHMENT0)
+    gl.ReadBuffer ((GLenum) was);
 }
 
 /* pack settings: tight (alignment 1, no row length or skips) while the
@@ -696,14 +730,27 @@ present_frame (char *dst, size_t room)
     }
   pack_tight ();
   gl.BindFramebuffer (GL_FRAMEBUFFER, fbo);
-  char *t = scratch (n);
-  gl.ReadPixels (0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, t);
-  for (int y = 0; y < fb_h; y++)
+  /* (0.22: a buffer of its own, not scratch (): that clears it first,
+     8 MB a frame at 1080p, only to be read over) */
+  static TLS char *t;
+  static TLS size_t have;
+  if (n > have)
+    {
+      free (t);
+      have = (t = malloc (n)) ? n : 0;
+    }
+  if (!t)
+    n = 0;
+  GLint rb = read_buffer_ours ();
+  if (n)
+    gl.ReadPixels (0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, t);
+  read_buffer_back (rb);
+  for (int y = 0; n && y < fb_h; y++)
     memcpy (dst + row * (size_t) y, t + row * (size_t) (fb_h - 1 - y), row);
   pack_restore ();
   if (pbo)
     gl.BindBuffer (GL_PIXEL_PACK_BUFFER, (GLuint) pbo);
-  gl.BindFramebuffer (GL_FRAMEBUFFER, app_fb ? app_fb : fbo);
+  app_bind ();
   return n;
 }
 
@@ -893,7 +940,7 @@ ov_bufs (void)
       gl.BindFramebuffer (GL_FRAMEBUFFER, b->fb);
       gl.FramebufferRenderbuffer (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, b->rb);
       GLenum st = gl.CheckFramebufferStatus ? gl.CheckFramebufferStatus (GL_FRAMEBUFFER) : GL_FRAMEBUFFER_COMPLETE;
-      gl.BindFramebuffer (GL_FRAMEBUFFER, app_fb ? app_fb : fbo);
+      app_bind ();
       if (st != GL_FRAMEBUFFER_COMPLETE)
 	return -EINVAL;
       int32_t m[16] = { 2, i, fb_w, fb_h, (int32_t) fourcc, (int32_t) b->pitch, 0 }, r[16];
@@ -982,8 +1029,10 @@ present_overlay (uint32_t n)
 	gl.Disable (GL_SCISSOR_TEST);
       gl.BindFramebuffer (GL_READ_FRAMEBUFFER, fbo);
       gl.BindFramebuffer (GL_DRAW_FRAMEBUFFER, ov_buf[i].fb);
+      GLint rb = read_buffer_ours ();
       gl.BlitFramebuffer (0, 0, fb_w, fb_h, 0, fb_h, fb_w, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-      gl.BindFramebuffer (GL_FRAMEBUFFER, app_fb ? app_fb : fbo);
+      read_buffer_back (rb);
+      app_bind ();
       if (scissor)
 	gl.Enable (GL_SCISSOR_TEST);
       gl.Finish ();
@@ -1208,9 +1257,9 @@ immediate (const uint32_t *a)
 /* framebuffer 0 is ours: what the program says of its back and front
    buffers is said of our framebuffer's colour */
 static GLenum
-own_buffer (GLenum b)
+own_buffer (GLenum b, GLuint bound)
 {
-  if (app_fb || !fbo)
+  if (bound || !fbo)
     return b;
   switch (b)
     {
@@ -1775,14 +1824,32 @@ dispatch_main (uint32_t op, const uint32_t *a, uint32_t n)
     }
   /* GLES 3's hints on our framebuffer (the program's framebuffer 0): not
      passed on, as its attachments have other names */
-  if (__builtin_expect (op == OP_glInvalidateFramebuffer || op == OP_glInvalidateSubFramebuffer, 0) && !app_fb)
+  if (__builtin_expect (op == OP_glInvalidateFramebuffer || op == OP_glInvalidateSubFramebuffer, 0)
+      && !(a[0] == GL_READ_FRAMEBUFFER ? app_rfb : app_fb))
     return;
+  /* (0.22) a bound framebuffer deleted: OpenGL goes back to framebuffer
+     0, which is ours. (n, the names' bytes, then the names) */
+  if (__builtin_expect (op == OP_glDeleteFramebuffers, 0))
+    {
+      dispatch_gen (op, a, n);
+      int back = 0;
+      for (uint32_t i = 0; a[1] && i < a[0] && i + 2 < n; i++)
+	{
+	  if (a[2 + i] && a[2 + i] == app_fb)
+	    app_fb = 0, back = 1;
+	  if (a[2 + i] && a[2 + i] == app_rfb)
+	    app_rfb = 0, back = 1;
+	}
+      if (back)
+	app_bind ();
+      return;
+    }
   /* the generated ones that need a word from us first */
   if (__builtin_expect (op == OP_glDrawBuffer || op == OP_glReadBuffer, 0))
     {
       void (*f) (GLenum) = op == OP_glDrawBuffer ? gl.DrawBuffer : gl.ReadBuffer;
       if (f)
-	f (own_buffer (a[0]));
+	f (own_buffer (a[0], op == OP_glDrawBuffer ? app_fb : app_rfb));
       return;
     }
   if (dispatch_gen (op, a, n))
@@ -1831,12 +1898,11 @@ dispatch_main (uint32_t op, const uint32_t *a, uint32_t n)
     case OP_glBindFramebuffer:
       if (a[0] != GL_READ_FRAMEBUFFER)
 	app_fb = a[1];
+      if (a[0] != GL_DRAW_FRAMEBUFFER)
+	app_rfb = a[1];
+      /* (0.22: and nothing else. Setting our draw and read buffers here
+	 set another framebuffer's, when only one side was bound to 0) */
       gl.BindFramebuffer (a[0], a[1] ? a[1] : fbo);
-      if (!a[1] && desktop_gl && gl.DrawBuffer)
-	{
-	  gl.DrawBuffer (GL_COLOR_ATTACHMENT0);
-	  gl.ReadBuffer (GL_COLOR_ATTACHMENT0);
-	}
       break;
     case OP_glBindAttribLocation:
       {
@@ -1958,7 +2024,7 @@ dispatch_main (uint32_t op, const uint32_t *a, uint32_t n)
 	    gl.GetIntegerv (a[0], (GLint *) r);
 	    if ((a[0] == GL_FRAMEBUFFER_BINDING || a[0] == GL_READ_FRAMEBUFFER_BINDING) && r[0] == fbo)
 	      r[0] = 0;
-	    if ((a[0] == GL_DRAW_BUFFER || a[0] == GL_READ_BUFFER) && !app_fb && r[0] == GL_COLOR_ATTACHMENT0)
+	    if ((a[0] == GL_DRAW_BUFFER || a[0] == GL_READ_BUFFER) && !(a[0] == GL_READ_BUFFER ? app_rfb : app_fb) && r[0] == GL_COLOR_ATTACHMENT0)
 	      r[0] = GL_BACK;
 	  }
 	else if (op == OP_glGetFloatv)

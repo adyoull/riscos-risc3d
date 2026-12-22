@@ -13,7 +13,7 @@
    draws in software as before.
 
    SWIs (chunk &5AF80, allocated; errors &823D00 on):
-     RISC3D_Info      -> r0 = version * 100, r1 = drivers registered,
+     RISC3D_Info      -> r0 = version * 100 (20 for 0.20), r1 = drivers registered,
 			 r2 = contexts open, r3 -> the name of the driver a
 			 new context would get (0: none), r4 = its flags
 			 (bit 2, 0.06 on: it can share objects now),
@@ -54,6 +54,10 @@
    RISC3D_Open, as Mesa's DRM drivers do on Linux. RISC3D_Sync isn't used
    with it. Without bit 0 the driver is a command-stream driver
    (Linux3D) as before.
+			 The context is a number to give back as it is: from
+			 0.20 it isn't 1 to 32 and isn't used again, so one
+			 kept after its context has gone (its driver was
+			 reloaded, say) is an error, not another program's.
      RISC3D_Close     r0 = context
      RISC3D_Sync      r0 = context, r1 = 0 wake the driver / 1 wait until
 			 it has done everything written so far
@@ -98,6 +102,9 @@
    Bit 6 (0.13 on) = the driver gives performance counters (reason 7),
    for RISC3D_Counters: r0 = 7, r1 = 0 list / 1 select / 2 read, r2, r3
    as RISC3D_Counters (lib/r3d_stats.h); r0-r3 are passed back.
+   Bits 8 to 11 (0.16 to 0.19 on) = the GPU calls, reasons 9 to 16:
+   present, reserve, import (8), wait, caps, release (9), CPU read (10)
+   and convert (11). See docs/DRIVER-GUIDE.md and lib/r3d_gpu.h.
    Bit 7 (0.14 on) = the driver has settings (reason 8), for
    RISC3D_Settings and Configure's page: r0 = 8, r1 = 0 describe setting
    r2 -> r0 -> key (lower-case letters and digits, fixed for ever) or 0
@@ -156,6 +163,7 @@
 
 #define OS_GBPB			0x0C
 #define OS_ReadVarVal		0x23
+#define OS_ReadMonotonicTime	0x42
 #define OS_AddCallBack		0x54
 #define OS_RemoveCallBack	0x5F
 #define MAXTRIED		6
@@ -174,8 +182,22 @@ static int ntried;
 
 oserror *call_driver (unsigned entry, unsigned r12, regs *r);
 
-static struct { unsigned entry, r12, flags, ioctl, drm_name; char name[48]; } drv[MAXDRV];
-static struct { int used, driver; unsigned handle, task, area, bytes, syncs, shares; } ctx[MAXCTX];
+static struct { unsigned entry, r12, flags, ioctl, drm_name, order; char name[48]; } drv[MAXDRV];
+static unsigned next_order;		/* (0.20) counts registrations: the last is the best */
+
+/* used: free, open, or (0.20) being opened or closed, which only its own
+   call may touch: a driver that lets others run then can't give one slot
+   to two programs. number: what the program has. waiting: calls of
+   RISC3D_Wait inside the driver now, which may let other programs run */
+enum { CTX_FREE, CTX_OPEN, CTX_BUSY };
+static struct { int used, driver; unsigned number, handle, task, area, bytes, syncs, shares, waiting; } ctx[MAXCTX];
+
+/* (0.20) A context's number: its slot + 1 in the low 6 bits, and above
+   them a count that goes up with every open, so a number isn't given
+   twice. It starts from the clock, so that a RISC3D loaded again doesn't
+   repeat the last one's. Always positive. */
+#define SLOT_BITS 6
+static unsigned serial;
 
 ERROR_BLOCK (err_swi, 0x1E6, "SWI value out of range for module RISC3D");
 ERROR_BLOCK (err_nodriver, 0x823D00, "There is no 3D driver (RISC3D has none registered)");
@@ -185,6 +207,7 @@ ERROR_BLOCK (err_noshare, 0x823D03, "This 3D driver can't share objects between 
 ERROR_BLOCK (err_no2d, 0x823D04, "This 3D driver doesn't do the desktop's 2D on the GPU");
 ERROR_BLOCK (err_nostats, 0x823D05, "This 3D driver doesn't give statistics");
 ERROR_BLOCK (err_nocounters, 0x823D06, "This 3D driver doesn't give performance counters");
+ERROR_BLOCK (err_waiting, 0x823D08, "A program is waiting for the GPU through RISC3D: try again");
 ERROR_BLOCK (err_nosettings, 0x823D07, "This 3D driver has no settings");
 
 static unsigned
@@ -198,9 +221,24 @@ static void
 ctx_close (int i)
 {
   regs r = {{ 1, ctx[i].handle }};
+  ctx[i].used = CTX_BUSY;
   if (drv[ctx[i].driver].entry)
     call_driver (drv[ctx[i].driver].entry, drv[ctx[i].driver].r12, &r);
-  ctx[i].used = 0;
+  ctx[i].used = CTX_FREE;
+}
+
+/* the slot of the open context a program's number names, or -1 */
+static int
+ctx_find (unsigned number)
+{
+  unsigned i = (number & ((1u << SLOT_BITS) - 1)) - 1;
+  if (i >= MAXCTX || ctx[i].used != CTX_OPEN || ctx[i].number != number)
+    return -1;
+  /* (0.20) opened before the program was a Wimp task: it's its task's
+     once it is one, so that it goes when the task does */
+  if (!ctx[i].task)
+    ctx[i].task = this_task ();
+  return (int) i;
 }
 
 static void
@@ -273,9 +311,16 @@ find_driver (void)
       regs g = {{ 10, (unsigned) folder, (unsigned) buf, 1, (unsigned) next, sizeof buf, 0 }};
       if (swix_regs (OS_GBPB, &g))
 	return;				/* no such folder: no driver */
+      int same_place = (int) g.r[4] == next;
       next = (int) g.r[4];
       if (g.r[3] == 0)
-	continue;
+	{
+	  /* (0.20) nothing read and no further on (a name too long for the
+	     buffer?): it would be asked for ever */
+	  if (same_place)
+	    return;
+	  continue;
+	}
       /* load, exec, length, attributes, object type, then the name */
       unsigned load = buf[0], type = buf[4];
       const char *name = (const char *) &buf[5];
@@ -433,10 +478,12 @@ drivers_callback_c (void)
 static int
 best_driver (void)
 {
-  for (int i = MAXDRV - 1; i >= 0; i--)
-    if (drv[i].entry)
-      return i;
-  return -1;
+  /* the last registered (0.20: before, the one in the highest slot) */
+  int b = -1;
+  for (int i = 0; i < MAXDRV; i++)
+    if (drv[i].entry && (b < 0 || drv[i].order > drv[b].order))
+      b = i;
+  return b;
 }
 
 oserror *
@@ -451,8 +498,8 @@ mod_swi (unsigned number, regs *r)
 	for (int i = 0; i < MAXDRV; i++)
 	  n += drv[i].entry != 0;
 	for (int i = 0; i < MAXCTX; i++)
-	  c += ctx[i].used;
-	r->r[0] = 19;
+	  c += ctx[i].used == CTX_OPEN;
+	r->r[0] = 20;
 	r->r[1] = (unsigned) n;
 	r->r[2] = (unsigned) c;
 	r->r[3] = b < 0 ? 0 : (unsigned) drv[b].name;
@@ -477,8 +524,14 @@ mod_swi (unsigned number, regs *r)
     case 1:
       if (r->r[0] == 0)
 	{
+	  /* (0.20) registered already, with this entry and r12: that one
+	     again, not a second */
+	  int at = -1;
 	  for (int i = 0; i < MAXDRV; i++)
-	    if (!drv[i].entry)
+	    if (drv[i].entry && drv[i].entry == r->r[1] && drv[i].r12 == r->r[2])
+	      at = i;
+	  for (int i = 0; i < MAXDRV; i++)
+	    if (at < 0 ? !drv[i].entry : i == at)
 	      {
 		const char *s = (const char *) r->r[3];
 		size_t l = 0;
@@ -491,6 +544,7 @@ mod_swi (unsigned number, regs *r)
 		drv[i].ioctl = drv[i].flags & 1 ? r->r[5] : 0;
 		drv[i].drm_name = drv[i].flags & 1 ? r->r[6] : 0;
 		drv[i].entry = r->r[1];
+		drv[i].order = ++next_order;
 		/* (0.10) its desktop 2D setting, (0.14) and its saved
 		   settings, soon after (not inside its own initialisation) */
 		if ((drv[i].flags & (16 | 128)) && !callback_pending)
@@ -508,7 +562,7 @@ mod_swi (unsigned number, regs *r)
 	  {
 	    /* its contexts go first (their programs get errors from now) */
 	    for (int k = 0; k < MAXCTX; k++)
-	      if (ctx[k].used && ctx[k].driver == i)
+	      if (ctx[k].used == CTX_OPEN && ctx[k].driver == i)
 		ctx_close (k);
 	    if (applied_2d == (int) drv[i].entry)
 	      applied_2d = 0;
@@ -525,8 +579,8 @@ mod_swi (unsigned number, regs *r)
 	if (r->r[0] & 1)
 	  {
 	    /* (0.06) sharing context r1's objects: its driver's */
-	    unsigned k = r->r[1] - 1;
-	    if (k >= MAXCTX || !ctx[k].used)
+	    int k = ctx_find (r->r[1]);
+	    if (k < 0)
 	      return ERR (err_handle);
 	    d = ctx[k].driver;
 	    if (!drv[d].entry || !(drv[d].flags & 4))
@@ -539,19 +593,30 @@ mod_swi (unsigned number, regs *r)
 	  ;
 	if (i == MAXCTX)
 	  return ERR (err_full);
+	/* (0.20) the slot is taken before the driver is called, not after */
+	ctx[i].used = CTX_BUSY;
+	unsigned entry = drv[d].entry;
 	regs c = {{ 0, r->r[0] & 1, share }};
-	oserror *e = call_driver (drv[d].entry, drv[d].r12, &c);
+	oserror *e = call_driver (entry, drv[d].r12, &c);
+	if (!e && drv[d].entry != entry)
+	  e = ERR (err_nodriver);	/* (it went meanwhile, and the context with it) */
 	if (e)
-	  return e;
-	ctx[i].used = 1;
+	  {
+	    ctx[i].used = CTX_FREE;
+	    return e;
+	  }
+	serial = (serial + 1) & (0x7FFFFFFFu >> SLOT_BITS);
+	ctx[i].number = serial << SLOT_BITS | (unsigned) (i + 1);
+	ctx[i].waiting = 0;
 	ctx[i].driver = d;
 	ctx[i].handle = c.r[0];
 	ctx[i].area = c.r[1];
 	ctx[i].bytes = c.r[2];
 	ctx[i].task = this_task ();
 	ctx[i].syncs = 0;
-	ctx[i].shares = r->r[0] & 1 ? r->r[1] : 0;
-	r->r[0] = (unsigned) i + 1;
+	ctx[i].shares = r->r[0] & 1 ? r->r[1] & ((1u << SLOT_BITS) - 1) : 0;	/* (its slot + 1) */
+	ctx[i].used = CTX_OPEN;
+	r->r[0] = ctx[i].number;
 	r->r[1] = drv[d].flags & 1 ? c.r[0] : c.r[1];
 	r->r[2] = drv[d].flags & 1 ? 0 : c.r[2];
 	return 0;
@@ -559,12 +624,12 @@ mod_swi (unsigned number, regs *r)
     case 3:
     case 4:
       {
-	unsigned i = r->r[0] - 1;
-	if (i >= MAXCTX || !ctx[i].used)
+	int i = ctx_find (r->r[0]);
+	if (i < 0)
 	  return ERR (err_handle);
 	if (number == 3)
 	  {
-	    ctx_close ((int) i);
+	    ctx_close (i);
 	    return 0;
 	  }
 	regs c = {{ 2, ctx[i].handle, r->r[1] }};
@@ -678,8 +743,8 @@ mod_swi (unsigned number, regs *r)
 	   r0 (V clear), as its own 'R' ioctls do. A driver without flags
 	   bit 8, or one that isn't a DRM device, doesn't offer them:
 	   -ENOTTY, so a program can always try and fall back. */
-	unsigned i = r->r[0] - 1;
-	if (i >= MAXCTX || !ctx[i].used)
+	int i = ctx_find (r->r[0]);
+	if (i < 0)
 	  return ERR (err_handle);
 	int d = ctx[i].driver;
 	if (!drv[d].entry || (drv[d].flags & (1 | 256)) != (1 | 256))
@@ -703,10 +768,10 @@ mod_swi (unsigned number, regs *r)
       {
 	/* Driver reasons 12 and 14 (flags bit 9): r1 = the driver's file,
 	   r2 = fence or handle, r3 = timeout. 0 or a negative Linux errno
-	   in r0, V clear. The driver retries its own internal EINTR, so
-	   -EINTR means Escape. */
-	unsigned i = r->r[0] - 1;
-	if (i >= MAXCTX || !ctx[i].used)
+	   in r0, V clear. -EINTR: ended early, ask again (Escape, or a
+	   wait inside another wait's UpCall). */
+	int i = ctx_find (r->r[0]);
+	if (i < 0)
 	  return ERR (err_handle);
 	int d = ctx[i].driver;
 	if (!drv[d].entry || (drv[d].flags & (1 | 512)) != (1 | 512))
@@ -715,7 +780,11 @@ mod_swi (unsigned number, regs *r)
 	    return 0;
 	  }
 	regs q = {{ number == 13 ? 12 : 14, ctx[i].handle, r->r[1], r->r[2] }};
+	unsigned me = ctx[i].number;
+	ctx[i].waiting++;		/* (0.20: see mod_final) */
 	oserror *e = call_driver (drv[d].entry, drv[d].r12, &q);
+	if (ctx[i].number == me)
+	  ctx[i].waiting--;
 	if (e)
 	  return e;
 	r->r[0] = q.r[0];
@@ -726,8 +795,8 @@ mod_swi (unsigned number, regs *r)
 	/* Driver reason 16 (flags bit 11): r1 = file, r2 -> the block (in
 	   the caller's context) -> r0, r1 = the fence. A YUV frame to RGB
 	   in another buffer, by driver-written GPU work only. */
-	unsigned i = r->r[0] - 1;
-	if (i >= MAXCTX || !ctx[i].used)
+	int i = ctx_find (r->r[0]);
+	if (i < 0)
 	  return ERR (err_handle);
 	int d = ctx[i].driver;
 	if (!drv[d].entry || (drv[d].flags & (1 | 2048)) != (1 | 2048))
@@ -750,8 +819,8 @@ mod_swi (unsigned number, regs *r)
 	   length, in the caller's context. The CPU is about to read bytes
 	   the GPU wrote (after a wait has seen the fence pass): the driver
 	   makes them visible to it. 0 or a negative Linux errno, V clear. */
-	unsigned i = r->r[0] - 1;
-	if (i >= MAXCTX || !ctx[i].used)
+	int i = ctx_find (r->r[0]);
+	if (i < 0)
 	  return ERR (err_handle);
 	int d = ctx[i].driver;
 	if (!drv[d].entry || (drv[d].flags & (1 | 1024)) != (1 | 1024))
@@ -776,8 +845,8 @@ mod_swi (unsigned number, regs *r)
 	unsigned file = 0;
 	if (r->r[0])
 	  {
-	    unsigned i = r->r[0] - 1;
-	    if (i >= MAXCTX || !ctx[i].used)
+	    int i = ctx_find (r->r[0]);
+	    if (i < 0)
 	      return ERR (err_handle);
 	    d = ctx[i].driver;
 	    file = ctx[i].handle;
@@ -835,7 +904,7 @@ mod_service (regs *r)
   if (r->r[0] != 0)
     return;
   for (int i = 0; i < MAXCTX; i++)
-    if (ctx[i].used && ctx[i].task && ctx[i].task == r->r[2])
+    if (ctx[i].used == CTX_OPEN && ctx[i].task && ctx[i].task == r->r[2])
       ctx_close (i);
 }
 
@@ -855,6 +924,10 @@ mod_init (const char *tail, int instance, void *pw)
   folder[0] = 0;
   memset (drv, 0, sizeof drv);
   memset (ctx, 0, sizeof ctx);
+  next_order = 0;
+  regs t = {{ 0 }};
+  if (!swix_regs (OS_ReadMonotonicTime, &t))
+    serial = t.r[0];
   /* find the driver once RISC OS has finished starting this module */
   regs r = {{ (unsigned) drivers_callback, (unsigned) pw }};
   if (!swix_regs (OS_AddCallBack, &r))
@@ -866,6 +939,13 @@ oserror *
 mod_final (int fatal)
 {
   (void) fatal;
+  /* (0.20) a program is waiting for the GPU through RISC3D_Wait, which
+     may let this one run: it would come back to memory that has gone.
+     (A program that dies waiting takes its context with it, so this
+     doesn't last.) */
+  for (int i = 0; i < MAXCTX; i++)
+    if (ctx[i].used == CTX_OPEN && ctx[i].waiting)
+      return ERR (err_waiting);
   if (callback_pending)
     {
       regs r = {{ (unsigned) drivers_callback, (unsigned) private_word }};
@@ -873,7 +953,7 @@ mod_final (int fatal)
       callback_pending = 0;
     }
   for (int i = 0; i < MAXCTX; i++)
-    if (ctx[i].used)
+    if (ctx[i].used == CTX_OPEN)
       ctx_close (i);
   return 0;
 }
@@ -968,7 +1048,7 @@ mod_command (int index, const char *tail, int argc)
 	}
     }
   for (int i = 0; i < MAXCTX; i++)
-    if (ctx[i].used)
+    if (ctx[i].used == CTX_OPEN)
       {
 	write0 ("Context ");
 	write_dec ((unsigned) i + 1);

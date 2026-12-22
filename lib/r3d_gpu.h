@@ -214,8 +214,15 @@ struct r3d_convert
 
 /* The calls. ctx is RISC3D_Open's context. Each returns 0 or minus an
    R3D_E* number: -R3D_ENOTTY if the driver doesn't offer it or RISC3D is
-   too old (its "SWI not known"), -R3D_EBADF if ctx isn't a RISC3D
-   context, and otherwise what the driver gives. */
+   too old or not there (its "SWI not known"), -R3D_EBADF if ctx isn't a
+   RISC3D context (or its driver has gone), -R3D_EIO if the driver gave a
+   RISC OS error (0.18; -R3D_ENOTTY before, which hid it), and otherwise
+   what the driver gives. */
+static inline int
+r3d__error (unsigned errnum)
+{
+  return errnum == 0x823D02 ? -R3D_EBADF : (errnum & 0xFFFFFF) == 0x1E6 ? -R3D_ENOTTY : -R3D_EIO;
+}
 #define R3D__CALL(swi, a0, a1, a2, a3, o1, o2)				\
   do {									\
     register unsigned r0_ __asm__ ("r0") = (a0);			\
@@ -228,7 +235,7 @@ struct r3d_convert
 		      : "r" (r3_), [n] "i" ((swi) | 0x20000)		\
 		      : "r12", "lr", "cc", "memory");			\
     if (v_)								\
-      return *(unsigned *) r0_ == 0x823D02 ? -R3D_EBADF : -R3D_ENOTTY;			\
+      return r3d__error (*(unsigned *) r0_);				\
     o1; o2;								\
     return (int) r0_;							\
   } while (0)

@@ -9,6 +9,9 @@
    moment, as a program would. A DRM device (V3DRender) is drawn with
    Mesa's own driver inside each program, so there it says that.
 
+   1.16: doesn't close contexts after running GPUProbe. That was for a test
+   build of !MesaLibs that left its own open (it closes them since
+   20.3.5-23), and could have closed another program's.
    1.15: built with riscos-crossdev 1.16 (UnixLib 5.0.3.14 inside); no
    source change.
    1.14: the driver's own settings (RISC3D 0.14's RISC3D_Settings), in a
@@ -557,25 +560,6 @@ star_risc3d (void)
   return buf;
 }
 
-/* *RISC3D's "Context n: ..., task &00000000, ..." lines: used[n] = 1 for
-   each context open that no Wimp task owns (RISC3D can't close those
-   itself when their program ends) */
-static void
-untasked_contexts (unsigned char used[64])
-{
-  memset (used, 0, 64);
-  char *buf = star_risc3d ();
-  if (!buf)
-    return;
-  for (char *line = strtok (buf, "\r\n"); line; line = strtok (0, "\r\n"))
-    {
-      int n = 0;
-      if (sscanf (line, "Context %d:", &n) == 1 && n > 0 && n < 64 && strstr (line, "task &00000000"))
-	used[n] = 1;
-    }
-  free (buf);
-}
-
 static void
 read_star_risc3d (void)
 {
@@ -785,21 +769,11 @@ probe_drm (const char *drm)
   fclose (o);
   _swix (OS_File, _INR (0, 2), 18, obey, 0xFEB);
   _swix (OS_CLI, _IN (0), "Unset RISC3D$ProbeDone");
-  /* (GPUProbe of riscos-mesa 20.3.5-23test3 leaves a context open each
-     time, owned by no task, so nothing closes it: RISC3D has 32. Any
-     such context that wasn't there before it ran is its own; close
-     those) */
-  unsigned char before[64], after[64];
-  untasked_contexts (before);
   char cmd[200];
   snprintf (cmd, sizeof cmd, "Filer_Run %s", obey);
   _swix (OS_CLI, _IN (0), cmd);
   wait_for_probe ();
   _swix (OS_File, _INR (0, 1), 6, obey);
-  untasked_contexts (after);
-  for (int n = 1; n < 64; n++)
-    if (after[n] && !before[n])
-      _swix (RISC3D_Close, _IN (0), n);
   int got = read_probe (out);
   _swix (OS_File, _INR (0, 1), 6, out);
   if (!got)

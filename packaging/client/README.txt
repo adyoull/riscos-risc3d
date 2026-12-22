@@ -1,4 +1,4 @@
-RISC3D client library 0.17-1 (21 December 2026), for riscos-mesa's EGL
+RISC3D client library 0.18 (22 December 2026), for riscos-mesa's EGL
 ======================================================================
 
 RISC3D's front end for RISC OS programs: the GL functions as commands for
@@ -22,6 +22,14 @@ MIT licence (LICENSE); the panel's font: third/dejavu/LICENSE.
   libRISC3D.a        built with riscos-crossdev 1.16's GCC 10 (0.15 on):
                      -O2 -mfpu=vfpv3 -mfloat-abi=hard (not PIC);
                      r3d_gl.o and r3d_hud.o
+
+New in 0.18: a RISC OS error from a driver comes back from r3d_gpu.h's
+calls as -R3D_EIO; it was -R3D_ENOTTY, "not offered", which hid it. A
+missing SWI or RISC3D is still -R3D_ENOTTY. In libRISC3D.a: all of a
+program's contexts are closed at its exit (up to 32; it was 16), and the
+first overlapped frame after a change of size is the new frame. Treat
+RISC3D's context as a number to give back as it is: from RISC3D 0.20 it's
+no longer 1 to 32.
 
 New in 0.17-1: r3d_convert also takes the fence RISC3D 0.19 gives back
 in r1 (as well as the driver's copy in the block). RISC3D_Convert is

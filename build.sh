@@ -52,6 +52,10 @@ for m in RISC3D:risc3d Linux3D:linux3d Linux2D:linux2d; do
   cp out/obj/$n-0.bin "out/modules/$n,ffa"
 done
 
+# (0.20) the built module run in an ARM emulator, with made-up drivers
+if python3 -c 'import unicorn' 2>/dev/null; then python3 -B test/module/moduletest.py "out/modules/RISC3D,ffa"
+else echo "build.sh: moduletest not run (pip install unicorn)"; fi
+
 AC="-O2 -mfpu=vfpv3 -mfloat-abi=hard -Wall -Wextra -Werror"
 ${T}gcc $AC $I -c -o out/obj/r3d_gl.o lib/r3d_gl.c
 # (release 0.33 on) the stats panel drawn into programs' frames (lib/r3d_hud.h)
@@ -105,6 +109,7 @@ gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/gl1test-host demo/gl1/gl1test.c l
 gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/estest-host demo/es/estest.c lib/r3d_gl.c -lm -lpthread
 gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/gl3test-host demo/gl3/gl3test.c lib/r3d_gl.c -lm -lpthread
 gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/targettest-host demo/target/targettest.c lib/r3d_gl.c -lm -lpthread
+gcc -O2 -Wall -DR3D_HOST -Itest/host $I -o out/fbtest-host test/rol/fbtest.c lib/r3d_gl.c -lm -lpthread	# (run: test/rol/fbtest.sh)
 gcc -O2 -Wall -Wextra -DR3D_HOST -Itest/host $I -o out/sharetest-host demo/share/sharetest.c lib/r3d_gl.c -lm -lpthread
 # (0.24-1) rol-3d's GPU figures against fake /proc and /sys trees, and
 # Linux3D's reason 6 against canned answers
@@ -154,7 +159,7 @@ tools/mkdeb.sh >/dev/null
 # made. Earlier kits are listed below as a record of what each held; they
 # are kept if out/ still has them, and never remade, since their inputs
 # (the module, V3DRender) have moved on since.
-RELEASE_ZIP=${RELEASE_ZIP:-out/RISC3D-0.19-1.zip}
+RELEASE_ZIP=${RELEASE_ZIP:-out/RISC3D-0.20-1.zip}
 kit ()
 {
   if [ -e "$1" ]; then echo "kept $1"; return; fi
@@ -279,6 +284,7 @@ tools/mkclient.sh 0.15-1
 tools/mkclient.sh 0.16
 tools/mkclient.sh 0.17
 tools/mkclient.sh 0.17-1
+tools/mkclient.sh 0.18
 
 # Configure's plug-in, !RISC3DSetup (release 0.13 on)
 # (1.12 on) linked with crossdev 1.14's UnixLib (5.0.3.12)
@@ -970,6 +976,24 @@ kit out/RISC3D-0.18-4.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,
 # !RISC3D 0.19-1 (21 Dec 2026): RISC3D 0.19 (RISC3D_Convert, flags bit 11),
 # EtnaRender 0.30 (reason 16; no CPU waits between its two cores).
 kit out/RISC3D-0.19-1.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
+  "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
+  "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
+  "third/EtnaRender/EtnaRender,ffa=GPU/EtnaRender,ffa" "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \
+  "dist/!RISC3D/GPU/GPL-2,fff=GPU/GPL-2,fff" \
+  "$P/!Boot,feb=/!RISC3DSetup/!Boot,feb" "$P/!Run,feb=/!RISC3DSetup/!Run,feb" "$P/!Help,fff=/!RISC3DSetup/!Help,fff" \
+  "$P/Messages,fff=/!RISC3DSetup/Messages,fff" "$P/!Sprites,ff9=/!RISC3DSetup/!Sprites,ff9" \
+  "$P/!Sprites11,ff9=/!RISC3DSetup/!Sprites11,ff9" "$P/CoSprite,ff9=/!RISC3DSetup/CoSprite,ff9" \
+  "$P/CoSprite11,ff9=/!RISC3DSetup/CoSprite11,ff9" "$P/CoSprite22,ff9=/!RISC3DSetup/CoSprite22,ff9" \
+  "out/RISC3DSetup-RunImage,ff8=/!RISC3DSetup/!RunImage,ff8" \
+  "apps/RISC3DStats/!Boot,feb=/!RISC3DStats/!Boot,feb" "apps/RISC3DStats/!Run,feb=/!RISC3DStats/!Run,feb" \
+  "apps/RISC3DStats/!Help,fff=/!RISC3DStats/!Help,fff" "apps/RISC3DStats/!Sprites,ff9=/!RISC3DStats/!Sprites,ff9" \
+  "apps/RISC3DStats/!Sprites11,ff9=/!RISC3DStats/!Sprites11,ff9" "out/RISC3DStats-RunImage,ff8=/!RISC3DStats/!RunImage,ff8"
+
+
+# !RISC3D 0.20-1 (22 Dec 2026): RISC3D 0.20 (context numbers never given
+# twice, and the review's other fixes), !RISC3DSetup 1.16, V3DRender 0.65,
+# EtnaRender 0.35.
+kit out/RISC3D-0.20-1.zip '!RISC3D' "dist/!RISC3D/!Boot,feb" "dist/!RISC3D/!Run,feb" \
   "dist/!RISC3D/!Help,fff" "dist/!RISC3D/!Sprites,ff9" "dist/!RISC3D/!Sprites11,ff9" "out/modules/RISC3D,ffa" "dist/!RISC3D/DAClamp,ffc" \
   "dist/!RISC3D/GPU/ReadMe,fff=GPU/ReadMe,fff" "third/Linux3D/Linux3D-0.06,ffa=GPU/Linux3D,ffa" \
   "third/EtnaRender/EtnaRender,ffa=GPU/EtnaRender,ffa" "third/V3DRender/V3DRender,ffa=GPU/V3DRender,ffa" "dist/!RISC3D/GPU/Licences,fff=GPU/Licences,fff" \

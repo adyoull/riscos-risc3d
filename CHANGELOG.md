@@ -1,5 +1,38 @@
 # Changelog
 
+## Release 0.48 (22 Dec 2026): !RISC3D 0.20-1: RISC3D 0.20, V3DRender 0.65, EtnaRender 0.35, !RISC3DSetup 1.16, client 0.18, riscos-risc3d 0.25-1 (rol-3d 0.22)
+
+The fixes from the code and performance review of 22 December (B1 to B12, B14, B15 and P1; B13 and P2 to P5 are left).
+
+- **RISC3D 0.20:**
+  - **Context numbers are never given twice** (B4): the slot in the low 6 bits, a count above, started from the clock. An old number after a driver or RISC3D is reloaded gives "Not a RISC3D context". Before, it could be another program's. `*RISC3D` still lists 1 to 32.
+  - **A context opened before Wimp_Initialise** (B5) becomes its task's at its next call, and goes with it. Command-line programs that crash outside the desktop still leave theirs.
+  - **The slot is taken before the driver is called** (B7), so an open inside an open can't share it. A driver that goes during an open gives an error.
+  - **The last driver registered is the one given** (B8), as the guide says. Before, it was the one in the highest slot. The same driver registering twice is one driver.
+  - **The drivers folder scan stops** if it gets no further (B9).
+  - **RISC3D refuses to go** while a program is inside RISC3D_Wait (B11): error &823D08.
+  - Comments put right (B15).
+  - A call of a frame costs RISC3D 95 to 112 instructions, from 71 to 85.
+- **rol-3d 0.22** (riscos-risc3d 0.25-1):
+  - deleting the bound framebuffer goes back to the window's (B1);
+  - binding one side to 0 leaves the other's draw and read buffers (B2);
+  - a swap, a new surface and an overlay frame keep the read binding (B3);
+  - a read buffer of GL_NONE on framebuffer 0 no longer loses the frame (found by the new test);
+  - a frame's memory isn't cleared before it's read into (P1): 1.4 to 2 ms a frame at 1080p on the build machine.
+- **Client 0.18:**
+  - all 32 contexts are closed at exit, not 16 (B6);
+  - the first overlapped frame after a change of size is the new one (B12);
+  - `r3d_gpu.h`: a driver's RISC OS error is `-R3D_EIO`, not `-R3D_ENOTTY` (B14).
+- **!RISC3DSetup 1.16:** no longer closes contexts after GPUProbe (B10). Mesa's GPU library has closed its own at exit since 20.3.5-23.
+- **V3DRender 0.65** (md5 040d8b5d…): NV12 pictures narrower than their pitch. **EtnaRender 0.35** (md5 706d7c4d…): YUV presents right at any x, prompt waits, VSYNC on YUV presents, -EIO for lost pictures.
+- **New tests:** `test/module/moduletest.py` runs the built module in an ARM emulator with made-up drivers (in build.sh, if Python has unicorn); `test/rol/fbtest.sh` checks rol-3d's framebuffers and overlapped frames in OpenGL and OpenGL ES.
+- **Tested:**
+  - **Build machine:** both new tests pass, and fail on the old code. r3dtest, gl1test, estest, gl3test, targettest and sharetest give the same output as with 0.47's code.
+  - **Configure's page on the Pi 4** with 0.20: right in every group, 0 contexts open afterwards.
+  - **Pi 4 (22 Dec, 12:02), RISC3D 0.20 + V3DRender 0.65, in memory:** every `gputest draw` check passed (caps &5F / &FE / &1BE, NV12, IN_FENCE, CPU read). GPUProbe got OpenGL 2.1, OpenGL ES 3.1 and 1.1, and left no context open. The installed 0.19 and 0.64 were put back: 2D on, 0 MMU errors.
+  - **ARMX6 (22 Dec):** RISC3D 0.20 and EtnaRender 0.35 loaded and registered. **Their test programs haven't run there yet** (another program held the desktop).
+  - **Not run on RISC OS on Linux yet:** rol-3d 0.22.
+
 ## Release 0.47 (21 Dec 2026): !RISC3D 0.19-1: RISC3D 0.19 (no-wait presents, CPU read, YUV video, convert), V3DRender 0.64, EtnaRender 0.30, client 0.17-1
 
 The first release published since 0.46. It includes the test builds 0.18-1 to 0.19-1, which were never published. The kit, RISC3D-0.19-1.zip, is 0.19-1's as tested (md5 7d7b2079…).

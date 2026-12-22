@@ -1,3 +1,17 @@
+riscos-risc3d (0.25-1) rol; urgency=medium
+
+  * rol-3d 0.22: programs' own framebuffers, put right:
+    - deleting the framebuffer in use goes back to the window's (what the
+      program drew after that was lost);
+    - binding only the read side to the window no longer changes the draw
+      buffers of the one being drawn to;
+    - showing a frame keeps a separate read framebuffer bound;
+    - a read buffer of GL_NONE on the window no longer loses the frame.
+  * rol-3d no longer clears a whole frame's memory before reading each
+    frame into it (8 MB at 1080p).
+
+ -- Andrew Youll <adyoull@users.noreply.github.com>  Tue, 22 Dec 2026 12:00:00 +0000
+
 riscos-risc3d (0.24-1) rol; urgency=medium
 
   * rol-3d 0.21: the GPU's figures for RISC OS's RISC3D_Statistics, so

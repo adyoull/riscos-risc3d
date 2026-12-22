@@ -105,6 +105,10 @@ To remove one: r0 = 1, with the same r1 and r2. RISC3D first closes every
 context that's open on you, through your entry. Its programs get errors
 from then on.
 
+Registering again with the same r1 and r2 (0.20 on) updates your entry; it
+doesn't make a second. With several drivers registered, new contexts go to
+the last one registered.
+
 Errors: "Too many 3D contexts or drivers" (&823D01) if four drivers are
 already registered. If RISC3D isn't loaded, the SWI doesn't exist.
 
@@ -160,13 +164,17 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
 | 15 | **CPU read** (flags bit 10; RISC3D 0.18 on) | r1 = file, r2 = address (the caller's context), r3 = length | r0 = 0 or a negative errno (-EFAULT -14 for unmapped memory) |
 
 - **Open:** made for each `RISC3D_Open`. RISC3D keeps your handle and gives
-  the program its own context number.
+  the program its own context number. From RISC3D 0.20 that number isn't
+  1 to 32 and isn't given twice, so one kept after your driver was
+  reloaded is an error, not another program's context. Programs should
+  treat it as a number to give back as it is. *RISC3D still lists contexts
+  as 1 to 32.
   - For a DRM device, the "file" is what the program's libdrm uses as its
     fd: a client of yours, with its own buffers and sync objects.
   - Refuse with an error if you can't; the program then draws in
     software.
 - **Close:** called for `RISC3D_Close`, and also:
-  - when the program's Wimp task ends (`Service_WimpCloseDown` with r0 = 0; from RISC3D 0.11, not when the task starts another program within itself, r0 non-zero);
+  - when the program's Wimp task ends, also if it opened the context before it became a task (0.20 on) (`Service_WimpCloseDown` with r0 = 0; from RISC3D 0.11, not when the task starts another program within itself, r0 non-zero);
   - when RISC3D or your driver is removed.
 
   Free everything the context held. A command-line program that dies

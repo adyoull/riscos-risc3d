@@ -1,6 +1,6 @@
 # Changelog
 
-## Release 0.48 (22 Dec 2026): !RISC3D 0.20-1: RISC3D 0.20, V3DRender 0.65, EtnaRender 0.35, !RISC3DSetup 1.16, client 0.18, riscos-risc3d 0.25-1 (rol-3d 0.22)
+## Release 0.48 (22 Dec 2026): !RISC3D 0.20-2: RISC3D 0.20, V3DRender 0.66, EtnaRender 0.37, !RISC3DSetup 1.16, client 0.18, riscos-risc3d 0.25-1 (rol-3d 0.22)
 
 The fixes from the code and performance review of 22 December (B1 to B12, B14, B15 and P1; B13 and P2 to P5 are left).
 
@@ -24,13 +24,17 @@ The fixes from the code and performance review of 22 December (B1 to B12, B14, B
   - the first overlapped frame after a change of size is the new one (B12);
   - `r3d_gpu.h`: a driver's RISC OS error is `-R3D_EIO`, not `-R3D_ENOTTY` (B14).
 - **!RISC3DSetup 1.16:** no longer closes contexts after GPUProbe (B10). Mesa's GPU library has closed its own at exit since 20.3.5-23.
-- **V3DRender 0.65** (md5 040d8b5d…): NV12 pictures narrower than their pitch. **EtnaRender 0.35** (md5 706d7c4d…): YUV presents right at any x, prompt waits, VSYNC on YUV presents, -EIO for lost pictures.
+- **V3DRender 0.66** (md5 41e07112…), in place of 0.64: NV12 pictures narrower than their pitch (0.65); frames drawn on another MWC core reach the screen whole; presents clean only what they show; its own review's fixes.
+- **EtnaRender 0.37** (md5 2f4aee6d…), in place of 0.30: YUV presents right at any x, prompt waits, VSYNC on YUV presents, -EIO for lost pictures (0.35); YUV rows the GC320 can't read are refused with -EINVAL, where they came out as garbage; 3D 40 to 60% faster than 0.30 in gpu-glbench.
+- **DRIVER-GUIDE:** the i.MX6's rule for a YUV picture's rows.
+- **Test kit 0.20-1** (not published) had V3DRender 0.65 and EtnaRender 0.35. 0.20-2 differs only in the drivers and Licences.
 - **New tests:** `test/module/moduletest.py` runs the built module in an ARM emulator with made-up drivers (in build.sh, if Python has unicorn); `test/rol/fbtest.sh` checks rol-3d's framebuffers and overlapped frames in OpenGL and OpenGL ES.
 - **Tested:**
   - **Build machine:** both new tests pass, and fail on the old code. r3dtest, gl1test, estest, gl3test, targettest and sharetest give the same output as with 0.47's code.
   - **Configure's page on the Pi 4** with 0.20: right in every group, 0 contexts open afterwards.
-  - **Pi 4 (22 Dec, 12:02), RISC3D 0.20 + V3DRender 0.65, in memory:** every `gputest draw` check passed (caps &5F / &FE / &1BE, NV12, IN_FENCE, CPU read). GPUProbe got OpenGL 2.1, OpenGL ES 3.1 and 1.1, and left no context open. The installed 0.19 and 0.64 were put back: 2D on, 0 MMU errors.
-  - **ARMX6 (22 Dec):** RISC3D 0.20 and EtnaRender 0.35 loaded and registered. **Their test programs haven't run there yet** (another program held the desktop).
+  - **Pi 4 (22 Dec, 12:02), kit 0.20-1, RISC3D 0.20 + V3DRender 0.65, in memory:** every `gputest draw` check passed (caps &5F / &FE / &1BE, NV12, IN_FENCE, CPU read). GPUProbe got OpenGL 2.1, OpenGL ES 3.1 and 1.1, and left no context open. The installed 0.19 and 0.64 were put back: 2D on, 0 MMU errors.
+  - **ARMX6 (22 Dec), kit 0.20-1:** RISC3D 0.20 and EtnaRender 0.35 loaded and registered. The test programs didn't start (another program held the desktop).
+  - **Not run yet: kit 0.20-2,** that is RISC3D 0.20 with V3DRender 0.66 or EtnaRender 0.37, on either machine. Each driver passed its own project's tests there.
   - **Not run on RISC OS on Linux yet:** rol-3d 0.22.
 
 ## Release 0.47 (21 Dec 2026): !RISC3D 0.19-1: RISC3D 0.19 (no-wait presents, CPU read, YUV video, convert), V3DRender 0.64, EtnaRender 0.30, client 0.17-1

@@ -33,8 +33,9 @@ The fixes from the code and performance review of 22 December (B1 to B12, B14, B
   - **Build machine:** both new tests pass, and fail on the old code. r3dtest, gl1test, estest, gl3test, targettest and sharetest give the same output as with 0.47's code.
   - **Configure's page on the Pi 4** with 0.20: right in every group, 0 contexts open afterwards.
   - **Pi 4 (22 Dec, 12:02), kit 0.20-1, RISC3D 0.20 + V3DRender 0.65, in memory:** every `gputest draw` check passed (caps &5F / &FE / &1BE, NV12, IN_FENCE, CPU read). GPUProbe got OpenGL 2.1, OpenGL ES 3.1 and 1.1, and left no context open. The installed 0.19 and 0.64 were put back: 2D on, 0 MMU errors.
-  - **ARMX6 (22 Dec), kit 0.20-1:** RISC3D 0.20 and EtnaRender 0.35 loaded and registered. The test programs didn't start (another program held the desktop).
-  - **Not run yet: kit 0.20-2,** that is RISC3D 0.20 with V3DRender 0.66 or EtnaRender 0.37, on either machine. Each driver passed its own project's tests there.
+  - **Pi 4 (22 Dec, 13:10), kit 0.20-2's RISC3D 0.20 + V3DRender 0.66:** `gputest draw` and GPUProbe passed as before; no resets, timeouts or MMU errors, 2D on.
+  - **ARMX6 (22 Dec, 13:27), RISC3D 0.20 + EtnaRender 0.37:** `gputest draw` passed: caps 44 bytes, formats &7F, features &38C; I420 and NV12 presents; IN_FENCE; convert with a worst error of 1. GPUProbe got OpenGL 2.1, OpenGL ES 2.0 and 1.1. No resets, timeouts or faults.
+  - **Installed from 0.20-2 on both machines.** The old copies are in `$.Test.R048bak` on each.
   - **Not run on RISC OS on Linux yet:** rol-3d 0.22.
 
 ## Release 0.47 (21 Dec 2026): !RISC3D 0.19-1: RISC3D 0.19 (no-wait presents, CPU read, YUV video, convert), V3DRender 0.64, EtnaRender 0.30, client 0.17-1

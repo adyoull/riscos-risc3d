@@ -1,13 +1,18 @@
 # Changelog
 
-## Not released: !RISC3D 0.20-3 and client 0.19 (24 Dec 2026)
+## Release 0.49 (24 Dec 2026): !RISC3D 0.20-4: RISC3D 0.20, V3DRender 0.66, EtnaRender 0.39, !RISC3DSetup 1.16, client 0.19
 
-- **EtnaRender 0.38** (md5 0fd6e65b…), in place of 0.37: large cached buffers drawn or read on MWC's worker cores are right (0.37 showed wrong pixels). With MWC loaded, presenting a whole 1920 x 1080 cached frame costs about 7 ms more; small changes don't. `*EtnaRender hang` keeps a hung job for study. Caps bit 11.
-- **Client 0.19:** `R3D_CAPS_YUV_VSYNC` (features bit 11): YUV presents take VSYNC. Nothing else has changed.
+- **EtnaRender 0.39** (md5 ca14042f…), in place of 0.37:
+  - large cached buffers drawn or read on MWC's worker cores are right; 0.37 showed wrong pixels (0.38);
+  - with MWC 1.18 or 1.19, presenting a whole 1920 x 1080 cached frame costs about 7 ms more for that. With MWC 1.20 it takes 4.3 ms, as before (0.39);
+  - `*EtnaRender hang` keeps a hung job for study (0.38);
+  - caps features bit 11: YUV presents take VSYNC (0.38).
+- **Client 0.19:** `R3D_CAPS_YUV_VSYNC` (features bit 11). Nothing else has changed.
 - **DRIVER-GUIDE:** features bits 9 to 11 in the table.
 - **gputest:** a YUV present with VSYNC, where bit 11 is set.
-- RISC3D itself is 0.20, unchanged.
-- **ARMX6 (24 Dec, 16:16), the kit's modules as installed, with MWC 1.18:** `gputest draw` passed: features &B8C, I420 and NV12 presents with VSYNC, convert with a worst error of 1. GPUProbe got OpenGL 2.1, OpenGL ES 2.0 and 1.1. No new timeouts or resets, no faults. 0.20-3 is installed there.
+- RISC3D itself is 0.20, unchanged from 0.48, and so is everything a Pi uses.
+- **Tested on the ARMX6 (24 Dec, 22:04), with MWC 1.20:** `gputest draw` passed: features &B8C, I420 and NV12 presents with VSYNC, convert with a worst error of 1. GPUProbe got OpenGL 2.1, OpenGL ES 2.0 and 1.1. No timeouts, resets or faults. 0.20-4 is installed there.
+- **Test build 0.20-3** (not published) had EtnaRender 0.38. It passed the same tests with MWC 1.18 (24 Dec, 16:16).
 
 ## Release 0.48 (22 Dec 2026): !RISC3D 0.20-2: RISC3D 0.20, V3DRender 0.66, EtnaRender 0.37, !RISC3DSetup 1.16, client 0.18, riscos-risc3d 0.25-1 (rol-3d 0.22)
 

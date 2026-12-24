@@ -6,7 +6,8 @@
 - **Client 0.19:** `R3D_CAPS_YUV_VSYNC` (features bit 11): YUV presents take VSYNC. Nothing else has changed.
 - **DRIVER-GUIDE:** features bits 9 to 11 in the table.
 - **gputest:** a YUV present with VSYNC, where bit 11 is set.
-- RISC3D itself is 0.20, unchanged. **Not run on the ARMX6 yet** as a kit; EtnaRender's own kit 40 passed there.
+- RISC3D itself is 0.20, unchanged.
+- **ARMX6 (24 Dec, 16:16), the kit's modules as installed, with MWC 1.18:** `gputest draw` passed: features &B8C, I420 and NV12 presents with VSYNC, convert with a worst error of 1. GPUProbe got OpenGL 2.1, OpenGL ES 2.0 and 1.1. No new timeouts or resets, no faults. 0.20-3 is installed there.
 
 ## Release 0.48 (22 Dec 2026): !RISC3D 0.20-2: RISC3D 0.20, V3DRender 0.66, EtnaRender 0.37, !RISC3DSetup 1.16, client 0.18, riscos-risc3d 0.25-1 (rol-3d 0.22)
 

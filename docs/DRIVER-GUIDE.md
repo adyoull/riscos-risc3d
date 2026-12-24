@@ -282,7 +282,7 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     | 20 | `src_rows` | a **linear** source's height must be a multiple of this (1: no rule). Tiled layouts imply their own padding; render-target padding (etnaviv's 4 rows) is EGL's, not this |
     | 24 | `src_pitch_align` | a linear source's bytes a row must be a multiple of this |
     | 28 | `page` | the page size import needs |
-    | 32 | `features` | bit 0 vsync queued; 1 sync objects (`in_sync`/`out_sync`); 2 FENCE and wait; 3 import and release; 4 -ESTALE; 5 present may give -EBUSY (keep a CPU path); 6 SCALE from a linear source; 7 IN_FENCE, and your fences are good from any file on the GPU (client 0.16); 8 CPU read (reason 15, RISC3D 0.18) |
+    | 32 | `features` | bit 0 vsync queued; 1 sync objects (`in_sync`/`out_sync`); 2 FENCE and wait; 3 import and release; 4 -ESTALE; 5 present may give -EBUSY (keep a CPU path); 6 SCALE from a linear source; 7 IN_FENCE, and your fences are good from any file on the GPU (client 0.16); 8 CPU read (reason 15, RISC3D 0.18); 9 convert (reason 16, RISC3D 0.19); 10 the YUV core is held by another owner; 11 YUV presents take VSYNC (`R3D_CAPS_YUV_VSYNC`, client 0.19): set it when YUV presents take the flag and RGB ones don't. `present_flags` is only for what every present takes |
     | 36 | `max_rects` | rectangles one present takes (0: no limit). A program reading fewer than 40 bytes takes 256 |
 
     The block is only ever added to at the end.
@@ -302,6 +302,7 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     | V3DRender 0.63 on (IN_FENCE, CPU read) | &7 | &3E | 1 x 1 | &1BE | 256 |
     | V3DRender 0.64 on (NV12 presents; formats &5F) | &7 | &FE | 1 x 1 | &1BE | 256 |
     | EtnaRender 0.28 on, 2D setting on (I420 and NV12; formats &7F) | as 0.23 | &7E | 16 x 4 | &18C | 256 |
+    | EtnaRender 0.38 on (VSYNC on YUV) | as 0.23 | &7E | 16 x 4 | &B8C with 2D on | 256 |
     | PanRender 0.08 | 0 (no present yet) | 0 | 1 x 1 | 0 | 0 |
 
   - **Programs reach them** through `RISC3D_Wait` (&5AF8D: r0 = context, r1 = fence, r2 = timeout), `RISC3D_GPUCaps` (&5AF8E: r0 = context or 0, r1 → buffer, r2 = size → r2 = bytes filled) and `RISC3D_Release` (&5AF8F: r0 = context, r1 = handle), each r0 = 0 or a negative errno; `lib/r3d_gpu.h` (client 0.15) has `r3d_wait`, `r3d_gpu_caps` and `r3d_release`. Error &823D02 if r0 isn't a RISC3D context. `test/gpu/gputest.c` tries each (`gputest draw` also presents a 64 x 64 square three times with `CPU_WROTE | FENCE`).

@@ -1,4 +1,4 @@
-RISC3D client library 0.18 (22 December 2026), for riscos-mesa's EGL
+RISC3D client library 0.19 (24 December 2026), for riscos-mesa's EGL
 ======================================================================
 
 RISC3D's front end for RISC OS programs: the GL functions as commands for
@@ -22,6 +22,10 @@ MIT licence (LICENSE); the panel's font: third/dejavu/LICENSE.
   libRISC3D.a        built with riscos-crossdev 1.16's GCC 10 (0.15 on):
                      -O2 -mfpu=vfpv3 -mfloat-abi=hard (not PIC);
                      r3d_gl.o and r3d_hud.o
+
+New in 0.19: r3d_gpu.h has R3D_CAPS_YUV_VSYNC (features bit 11): YUV
+presents take R3D_PRESENT_VSYNC, though RGB ones may not. Nothing else
+has changed from 0.18.
 
 New in 0.18: a RISC OS error from a driver comes back from r3d_gpu.h's
 calls as -R3D_EIO; it was -R3D_ENOTTY, "not offered", which hid it. A

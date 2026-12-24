@@ -168,6 +168,9 @@ struct r3d_gpu_caps
 #define R3D_CAPS_CPU_READ	256u	/* RISC3D_CPURead (RISC3D 0.18) */
 #define R3D_CAPS_CONVERT	512u	/* (client 0.17) RISC3D_Convert works now (RISC3D 0.19) */
 #define R3D_CAPS_2D_GONE	1024u	/* (client 0.17) the core that does YUV is held by another owner (Turbo Graphics): -R3D_ENODEV until it isn't */
+#define R3D_CAPS_YUV_VSYNC	2048u	/* (client 0.19) YUV presents take R3D_PRESENT_VSYNC, whether or not
+					   present_flags has it (which is for every present, RGB too).
+					   EtnaRender 0.38 on; 0.33 to 0.37 take it but don't say */
 
 /* (client 0.17, for RISC3D 0.19's RISC3D_Convert, driver reason 16) Convert
    a YUV frame in one buffer into RGB in another, scaling it, for a GPU to

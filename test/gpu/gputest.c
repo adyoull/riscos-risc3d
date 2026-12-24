@@ -313,6 +313,19 @@ main (int argc, char **argv)
 	      printf ("YUV present (BT.709, scaled to 96 x 48, bilinear): %d, wait %d\n", pe, we);
 	      if ((pe && pe != -R3D_ENODEV) || we)
 		bad++;
+	      /* (client 0.19) with VSYNC, where the driver says YUV takes it */
+	      if (c.features & R3D_CAPS_YUV_VSYNC)
+		{
+		  y.p.flags = R3D_PRESENT_FENCE | R3D_PRESENT_VSYNC;
+		  y.p.fence = 0;
+		  pe = r3d_present (ctx, &y.p);
+		  we = pe == 0 ? r3d_wait (ctx, y.p.fence, 100) : 0;
+		  printf ("YUV present with VSYNC: %d, wait %d\n", pe, we);
+		  if ((pe && pe != -R3D_ENODEV) || we)
+		    bad++;
+		}
+	      else
+		printf ("YUV present with VSYNC: not offered (caps bit 11 clear)\n");
 	      if (!(c.present_flags & R3D_PRESENT_FULL_RANGE))
 		{
 		  y.p.flags = R3D_PRESENT_FULL_RANGE;

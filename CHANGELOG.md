@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released: !RISC3D 0.20-5 (28 Dec 2026)
+## Release 0.50 (28 Dec 2026): !RISC3D 0.20-5: RISC3D 0.20, V3DRender 0.69, EtnaRender 0.40, !RISC3DSetup 1.16, client 0.19
 
 RISC3D 0.20, !RISC3DSetup 1.16 and client 0.19 are as in 0.49. Only the drivers change.
 
@@ -12,6 +12,7 @@ RISC3D 0.20, !RISC3DSetup 1.16 and client 0.19 are as in 0.49. Only the drivers 
   - memory programs give the GPU to draw in (RISC3D_Import) no longer counts against the 256 MB for buffers; a web browser with several tabs ran out and showed black pages;
   - a page move RISC OS never finishes no longer holds the GPU;
   - closing an import waits for both GPU cores' work on it.
+- **Tested (28 Dec), with MWC 1.27 and riscos-mesa 20.3.5-38 (Mesa 26.1.8):** `gputest draw` and GPUProbe passed on the Pi 4 (13:21, V3DRender 0.69) and the ARMX6 (13:29, EtnaRender 0.40). No timeouts, resets or faults. Both machines have 0.20-5's drivers and licence note installed.
 
 ## Release 0.49 (24 Dec 2026): !RISC3D 0.20-4: RISC3D 0.20, V3DRender 0.66, EtnaRender 0.39, !RISC3DSetup 1.16, client 0.19
 

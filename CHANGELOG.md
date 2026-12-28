@@ -1,5 +1,18 @@
 # Changelog
 
+## Not released: !RISC3D 0.20-5 (28 Dec 2026)
+
+RISC3D 0.20, !RISC3DSetup 1.16 and client 0.19 are as in 0.49. Only the drivers change.
+
+- **V3DRender 0.69** (md5 433b0faa…), in place of 0.66:
+  - the driver could be left thinking it was inside a desktop drawing call, and then refused every new buffer and stopped the desktop's 2D until it was reloaded (0.56 to 0.66; fixed in 0.67);
+  - a page move RISC OS never finishes no longer holds the GPU (0.68);
+  - big buffers get 1 MB page table entries again: about 4% off a 2048 x 2048 filled frame where they were missing (0.69).
+- **EtnaRender 0.40** (md5 cee259a0…), in place of 0.39:
+  - memory programs give the GPU to draw in (RISC3D_Import) no longer counts against the 256 MB for buffers; a web browser with several tabs ran out and showed black pages;
+  - a page move RISC OS never finishes no longer holds the GPU;
+  - closing an import waits for both GPU cores' work on it.
+
 ## Release 0.49 (24 Dec 2026): !RISC3D 0.20-4: RISC3D 0.20, V3DRender 0.66, EtnaRender 0.39, !RISC3DSetup 1.16, client 0.19
 
 - **EtnaRender 0.39** (md5 ca14042f…), in place of 0.37:

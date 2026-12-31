@@ -303,6 +303,7 @@ program. You may change r0 to r9. Keep r10, r11 and sp as they were.
     | V3DRender 0.64 on (NV12 presents; formats &5F) | &7 | &FE | 1 x 1 | &1BE | 256 |
     | EtnaRender 0.28 on, 2D setting on (I420 and NV12; formats &7F) | as 0.23 | &7E | 16 x 4 | &18C | 256 |
     | EtnaRender 0.38 on (VSYNC on YUV) | as 0.23 | &7E | 16 x 4 | &B8C with 2D on | 256 |
+    | VC4Render 0.10 (not released; 32-bit linear only, no scale or red/blue swap; -ESTALE, CPU read) | &1 | &18 | 64 x 64 | &114 | 256 |
     | PanRender 0.08 | 0 (no present yet) | 0 | 1 x 1 | 0 | 0 |
 
   - **Programs reach them** through `RISC3D_Wait` (&5AF8D: r0 = context, r1 = fence, r2 = timeout), `RISC3D_GPUCaps` (&5AF8E: r0 = context or 0, r1 → buffer, r2 = size → r2 = bytes filled) and `RISC3D_Release` (&5AF8F: r0 = context, r1 = handle), each r0 = 0 or a negative errno; `lib/r3d_gpu.h` (client 0.15) has `r3d_wait`, `r3d_gpu_caps` and `r3d_release`. Error &823D02 if r0 isn't a RISC3D context. `test/gpu/gputest.c` tries each (`gputest draw` also presents a 64 x 64 square three times with `CPU_WROTE | FENCE`).

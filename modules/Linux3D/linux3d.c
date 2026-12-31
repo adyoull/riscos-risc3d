@@ -19,6 +19,13 @@
    with an EGL context in the other's share group. Whether rol-3d can (its
    "rol-3d-info" answer ends ";share") is reason 3's r1 bit 0.
 
+   0.09: the memory a context shares with its renderer is a dynamic area
+   ("Linux3D context N"), backed by rol-3d's file (OS_DynamicArea 29 on
+   RISC OS on Linux). It was mapped with Linux's mmap alone, which RISC OS
+   didn't know of, so MWC's worker cores (another Linux process, which
+   follows RISC OS's own map changes) didn't have it, and a program that
+   drew from a worker aborted (the web browser, 31 Dec 2026). See map_area.
+
    0.08: the programs' names in the statistics come from
    TaskManager_TaskNameFromHandle (&42680). 0.07 called &42681
    (EnumerateTasks) and aborted as soon as a program had a context.
@@ -51,6 +58,9 @@ _Static_assert (sizeof (struct r3d_stats) == 288 && sizeof (struct r3d_client) =
 #define NR_close	6
 #define NR_access	33
 #define NR_munmap	91
+#define NR_fcntl64	221
+#define F_DUPFD_CLOEXEC	1030
+#define OS_DynamicArea	0x66
 #define NR_mmap2	192
 #define NR_socket	281
 #define NR_connect	283
@@ -61,7 +71,10 @@ _Static_assert (sizeof (struct r3d_stats) == 288 && sizeof (struct r3d_client) =
 
 void driver_entry (void);
 
-static struct { int used, sock, pid, shares; unsigned area, bytes, wakes, waits, task; } ctx[MAXCTX];
+/* da: the dynamic area's number, or 0 if the memory is only mapped with
+   Linux's mmap (an older ROM); file: rol-3d's memory, kept open for as
+   long as it's mapped; own: the file RISC OS made for the area */
+static struct { int used, sock, pid, shares, da, file, own; unsigned area, bytes, wakes, waits, task; } ctx[MAXCTX];
 static int registered;
 
 ERROR_BLOCK (err_nohelper, 0x823C00, "Linux's 3D helper isn't running (rol-3d)");
@@ -112,6 +125,104 @@ get_byte (int s)
       if (n != -4 && n != -11)
 	return 0;
     }
+}
+
+static int
+da_file (int da, int fd)
+{
+  /* OS_DynamicArea 29 (RISC OS on Linux's own): the area is backed by
+     Linux file fd (-1: no change); returns the file it had, or -1 */
+  regs r = {{ 29, (unsigned) da, (unsigned) fd, (unsigned) -1 }};
+  if (swix_regs (OS_DynamicArea, &r))
+    return -1;
+  return (int) r.r[3];
+}
+
+static void
+da_remove (int da)
+{
+  regs r = {{ 1, (unsigned) da }};
+  swix_regs (OS_DynamicArea, &r);
+}
+
+/* (0.09) Maps rol-3d's file fd for context i, and takes fd over.
+
+   MWC's worker cores are another Linux process for each task. It has
+   RISC OS's dynamic areas from their files: it reads /proc/<pid>/maps and
+   opens the file through RISC OS's /proc/<pid>/fd, when a worker first
+   touches an area or when RISC OS's map change ring (ROM 5.31-36) says it
+   has changed. So the file must stay open (0.08 closed it), and the change
+   must be RISC OS's own. An empty area is made and its file replaced by
+   rol-3d's. Area files are numbered from 1024: low numbers are RISC OS's
+   interrupt and Wimp slot numbers.
+
+   Where RISC OS can't (a ROM before 5.31-34: areas have no files), the
+   memory is mapped as before, with the file kept open. */
+static int
+map_area (int i, int fd, unsigned bytes)
+{
+  int high = lsys (NR_fcntl64, (unsigned) fd, F_DUPFD_CLOEXEC, 1024, 0, 0, 0);
+  if (high >= 0)
+    {
+      lsys (NR_close, (unsigned) fd, 0, 0, 0, 0, 0);
+      fd = high;
+    }
+  ctx[i].file = fd;
+  ctx[i].da = 0;
+  ctx[i].bytes = bytes;
+  char name[24] = "Linux3D context ";
+  int n = 16;
+  if (i + 1 >= 10)
+    name[n++] = (char) ('0' + (i + 1) / 10);
+  name[n++] = (char) ('0' + (i + 1) % 10);
+  name[n] = 0;
+  /* size 0; flags: can't be dragged, any mode may read and write */
+  regs a = {{ 0, (unsigned) -1, 0, (unsigned) -1, 0x80, bytes, 0, 0, (unsigned) name }};
+  if (!swix_regs (OS_DynamicArea, &a))
+    {
+      int da = (int) a.r[1];
+      int own = a.r[5] >= bytes ? da_file (da, -1) : -1;
+      if (own >= 0)
+	{
+	  da_file (da, fd);
+	  /* (it gives no error if Linux wouldn't map it: ask) */
+	  if (da_file (da, -1) == fd)
+	    {
+	      ctx[i].da = da;
+	      ctx[i].own = own;
+	      ctx[i].area = a.r[3];
+	      return 1;
+	    }
+	}
+      da_remove (da);
+    }
+  int m = lsys (NR_mmap2, 0, bytes, 3 /* read, write */, 1 /* MAP_SHARED */, (unsigned) fd, 0);
+  if ((unsigned) m < 0xfffff000u)
+    {
+      ctx[i].area = (unsigned) m;
+      return 1;
+    }
+  lsys (NR_close, (unsigned) fd, 0, 0, 0, 0, 0);
+  return 0;
+}
+
+static void
+unmap_area (int i)
+{
+  if (ctx[i].da)
+    {
+      /* the area's own, empty file back first. Removing an area shrinks
+	 its file to nothing: rol-3d's would go from under the renderer,
+	 which may still be drawing (or be another context's too), and RISC
+	 OS would count pages free that it never took */
+      da_file (ctx[i].da, ctx[i].own);
+      if (da_file (ctx[i].da, -1) == ctx[i].own)
+	da_remove (ctx[i].da);
+      /* (else it's left: an area too many is better than that) */
+    }
+  else
+    lsys (NR_munmap, ctx[i].area, ctx[i].bytes, 0, 0, 0, 0);
+  lsys (NR_close, (unsigned) ctx[i].file, 0, 0, 0, 0, 0);
 }
 
 static oserror *
@@ -181,17 +292,15 @@ ctx_open (regs *r)
   if (*p == ' ')
     for (p++; *p >= '0' && *p <= '9'; p++)
       pid = pid * 10 + (unsigned) (*p - '0');
-  int a = lsys (NR_mmap2, 0, bytes, 3 /* read, write */, 1 /* MAP_SHARED */, (unsigned) fd, 0);
-  lsys (NR_close, (unsigned) fd, 0, 0, 0, 0, 0);
-  if ((unsigned) a >= 0xfffff000u || !bytes)
+  if (!bytes)
+    lsys (NR_close, (unsigned) fd, 0, 0, 0, 0, 0);
+  if (!bytes || !map_area (i, fd, bytes))
     {
       lsys (NR_close, (unsigned) s, 0, 0, 0, 0, 0);
       return ERR (err_map);
     }
   ctx[i].used = 1;
   ctx[i].sock = s;
-  ctx[i].area = (unsigned) a;
-  ctx[i].bytes = bytes;
   ctx[i].wakes = ctx[i].waits = 0;
   ctx[i].pid = (int) pid;
   ctx[i].shares = r->r[1] & 1 ? (int) sh + 1 : 0;
@@ -199,7 +308,7 @@ ctx_open (regs *r)
   regs t = {{ 5 }};
   ctx[i].task = swix_regs (Wimp_ReadSysInfo, &t) ? 0 : t.r[0];
   r->r[0] = (unsigned) i + 1;
-  r->r[1] = (unsigned) a;
+  r->r[1] = ctx[i].area;
   r->r[2] = bytes;
   return 0;
 }
@@ -207,8 +316,8 @@ ctx_open (regs *r)
 static void
 ctx_close (int i)
 {
-  lsys (NR_munmap, ctx[i].area, ctx[i].bytes, 0, 0, 0, 0);
   lsys (NR_close, (unsigned) ctx[i].sock, 0, 0, 0, 0, 0);	/* the renderer ends */
+  unmap_area (i);
   ctx[i].used = 0;
 }
 
@@ -502,6 +611,8 @@ mod_command (int index, const char *tail, int argc)
 	write_dec ((unsigned) i + 1);
 	write0 (": memory at &");
 	write_hex8 (ctx[i].area);
+	if (!ctx[i].da)
+	  write0 (" (not a dynamic area: MWC's worker cores may not see it)");
 	if (ctx[i].pid)
 	  {
 	    write0 (", Linux process ");

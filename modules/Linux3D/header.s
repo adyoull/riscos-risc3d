@@ -24,7 +24,7 @@ module_start:
 	.word	flags - module_start
 
 title:	.asciz	"Linux3D"
-help:	.asciz	"Linux3D\t0.08 (15 Dec 2026) RISC3D driver: Linux's graphics driver"
+help:	.asciz	"Linux3D\t0.09 (31 Dec 2026) RISC3D driver: Linux's graphics driver"
 	.align	2
 commands:
 	.asciz	"Linux3D"

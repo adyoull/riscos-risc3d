@@ -1,5 +1,23 @@
 # Changelog
 
+## Release 0.51 (31 Dec 2026): !RISC3D 0.20-6: RISC3D 0.20, Linux3D 0.09, V3DRender 0.69, EtnaRender 0.40, !RISC3DSetup 1.16, client 0.19
+
+Only Linux3D changes from 0.50, so nothing changes on native RISC OS.
+
+- **Linux3D 0.09** (RISC OS on Linux), in place of 0.06: the memory a context shares with rol-3d is a dynamic area ("Linux3D context N") backed by rol-3d's file (OS_DynamicArea 29), and the file stays open.
+  - **Why:** it was mapped with Linux's mmap alone and its file closed. MWC's worker cores are another Linux process, which finds RISC OS's memory through its maps and open files, so they never had it. A web browser that drew from a worker core aborted at its first page (31 Dec, on a Pi 4).
+  - **Closing** puts the area's own file back before removing it. Removing it with rol-3d's would have truncated memory the renderer was using, and counted free pages RISC OS never took.
+  - **ROMs before 5.31-34** (areas without files): mapped as before. `*Linux3D` says so.
+  - It also has 0.07's and 0.08's GPU figures for !RISC3DStats, with rol-3d 0.21 or later.
+- **New test:** `test/module/l3darea.py`, the built module on a model of the ROM's areas, files, free memory and map changes (28 checks), in build.sh.
+- **DRIVER-GUIDE:** VC4Render 0.10's row.
+- **sharetest:** `sharetest mwc` puts its second thread on an MWC worker core.
+- **Tested on a Pi 4 with RISC OS on Linux (31 Dec, 11:16; ROM 5.31-62, MWC 1.35), in memory:**
+  - `sharetest mwc` with the installed 0.06: the worker's thread aborts at once ("no dynamic area found").
+  - With 0.09: passes, 7 runs of it, 4 of them side by side. No faults, and no more of MWC's "private memory refused". `sharetest` on core 0 and r3dtest pass too.
+  - !RISC3DStats shows the clock, temperature, memory limit and a program's name. Its engines and a program's memory read 0, but the programs ran for under a second. To be looked at with a longer one.
+  - The installed 0.06 was put back.
+
 ## Release 0.50 (28 Dec 2026): !RISC3D 0.20-5: RISC3D 0.20, V3DRender 0.69, EtnaRender 0.40, !RISC3DSetup 1.16, client 0.19
 
 RISC3D 0.20, !RISC3DSetup 1.16 and client 0.19 are as in 0.49. Only the drivers change.

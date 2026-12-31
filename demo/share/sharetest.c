@@ -23,6 +23,7 @@
       called in another and moves the matrix the library keeps.
 
    Copyright (c) 2026 Andrew Youll. MIT licence (see LICENSE). */
+#define _GNU_SOURCE	/* pthread_attr_setmwc_np */
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -241,8 +242,12 @@ thread_b (void *arg)
 }
 
 int
-main (void)
+main (int argc, char **argv)
 {
+  /* "mwc" (31 Dec 2026): the second thread on one of MWC's worker cores,
+     which is how a web browser draws. On RISC OS on Linux that needs
+     Linux3D 0.09. *MWCInfo counts the thread */
+  int worker = argc > 1 && !strcmp (argv[1], "mwc");
   printf ("sharetest: contexts sharing objects, in two threads\n");
   int can = r3d_can_share ();
   printf ("1. r3d_can_share: %d\n", can);
@@ -264,7 +269,15 @@ main (void)
   GLuint prog = program ();
 
   pthread_t t;
-  if (pthread_create (&t, 0, thread_b, 0))
+  pthread_attr_t at;
+  pthread_attr_init (&at);
+#ifdef __riscos__
+  if (worker)
+    pthread_attr_setmwc_np (&at, 1);
+#endif
+  printf ("(the second thread %s)\n", worker ? "on an MWC worker core, if MWC is loaded" : "on core 0");
+  fflush (stdout);
+  if (pthread_create (&t, &at, thread_b, 0))
     {
       printf ("no thread\nsharetest FAILED\n");
       return 1;
